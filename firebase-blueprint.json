@@ -1,471 +1,145 @@
 {
   "entities": {
-    "Admin": {
-      "title": "Admin",
-      "description": "Platform administrator marker document granting global admin privileges.",
+    "Shop": {
+      "title": "Shop",
+      "description": "Local shop or online seller directory entry. Shoppers see approved & active shops; pending applications writable by verified owner; approval and edits by admin only.",
       "type": "object",
       "properties": {
-        "email": {
-          "type": "string",
-          "description": "Verified Google email of the admin user.",
-          "maxLength": 160
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when admin access was granted."
-        }
+        "sourceType": { "type": "string", "enum": ["local_shop", "online"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "area": { "type": "string", "maxLength": 80 },
+        "city": { "type": "string", "maxLength": 80 },
+        "delivers": { "type": "boolean" },
+        "websiteUrl": { "type": "string", "maxLength": 500, "pattern": "^https?://.+" },
+        "specialty": { "type": "string", "maxLength": 240 },
+        "categories": { "type": "array" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerEmail": { "type": "string", "maxLength": 160 },
+        "approved": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "isSample": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["email", "createdAt"]
-    },
-    "Store": {
-      "title": "Store",
-      "description": "A boutique tenant with invite-only access control for staff and owners.",
-      "type": "object",
-      "properties": {
-        "name": {
-          "type": "string",
-          "description": "Display name of the bridal boutique.",
-          "minLength": 1,
-          "maxLength": 120
-        },
-        "city": {
-          "type": "string",
-          "description": "City or branch location.",
-          "maxLength": 80
-        },
-        "invitedEmails": {
-          "type": "array",
-          "description": "Bounded list of pre-invited lowercase Google emails (max 100)."
-        },
-        "invites": {
-          "type": "object",
-          "description": "Map of lowercase email to assigned role ('owner' or 'staff')."
-        },
-        "ownerUid": {
-          "type": "string",
-          "description": "UID of the creator/owner who bootstrapped the store.",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Immutable server creation timestamp."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of the last store update."
-        }
-      },
-      "required": ["name", "invitedEmails", "invites", "createdAt"]
-    },
-    "UserProfile": {
-      "title": "UserProfile",
-      "description": "Authenticated store member profile tied immutably to a single storeId and role.",
-      "type": "object",
-      "properties": {
-        "uid": {
-          "type": "string",
-          "description": "Firebase Auth UID.",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "email": {
-          "type": "string",
-          "description": "Verified Google account email.",
-          "minLength": 3,
-          "maxLength": 160
-        },
-        "displayName": {
-          "type": "string",
-          "description": "Staff display name.",
-          "minLength": 1,
-          "maxLength": 120
-        },
-        "photoURL": {
-          "type": "string",
-          "description": "Optional profile avatar URL.",
-          "maxLength": 500
-        },
-        "role": {
-          "type": "string",
-          "enum": ["admin", "owner", "staff"],
-          "description": "Immutable user role assigned via store invite or platform admin."
-        },
-        "storeId": {
-          "type": "string",
-          "description": "Immutable ID of the store tenant this user belongs to.",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Immutable server creation timestamp."
-        },
-        "lastLoginAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp of latest login."
-        }
-      },
-      "required": ["uid", "email", "displayName", "role", "storeId", "createdAt", "lastLoginAt"]
+      "required": ["sourceType", "name", "specialty", "categories", "approved", "active", "createdAt"]
     },
     "Product": {
       "title": "Product",
-      "description": "Store-scoped catalog item used by the fixed rule-based look builder.",
+      "description": "Marketplace product listing. Shoppers see approved & available items only. Approved shopkeepers create pending items and edit only their own items. Admin manages & approves everything.",
       "type": "object",
       "properties": {
-        "storeId": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "sku": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64
-        },
-        "category": {
-          "type": "string",
-          "enum": ["outfit", "jewellery", "footwear", "bag"]
-        },
-        "subtype": {
-          "type": "string",
-          "maxLength": 80
-        },
-        "name": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 160
-        },
-        "price": {
-          "type": "number",
-          "description": "Positive INR price."
-        },
-        "color": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64
-        },
-        "rack": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120
-        },
-        "occasions": {
-          "type": "array",
-          "description": "Matching occasion labels (max 20)."
-        },
-        "styles": {
-          "type": "array",
-          "description": "Matching style labels (max 20)."
-        },
-        "available": {
-          "type": "boolean"
-        },
-        "stockCheckedAt": {
-          "type": "string",
-          "maxLength": 32
-        },
-        "photoDataUrl": {
-          "type": "string",
-          "maxLength": 200000
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "sku": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "sourceType": { "type": "string", "enum": ["local_shop", "online"] },
+        "shopId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "shopName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "area": { "type": "string", "maxLength": 80 },
+        "delivers": { "type": "boolean" },
+        "sellerName": { "type": "string", "maxLength": 120 },
+        "productUrl": { "type": "string", "maxLength": 500, "pattern": "^https?://.+" },
+        "isAffiliate": { "type": "boolean" },
+        "category": { "type": "string", "enum": ["outfit", "jewellery", "footwear", "bag"] },
+        "subtype": { "type": "string", "maxLength": 80 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "price": { "type": "number" },
+        "color": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "occasions": { "type": "array" },
+        "styles": { "type": "array" },
+        "available": { "type": "boolean" },
+        "approved": { "type": "boolean" },
+        "isSample": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["storeId", "sku", "category", "name", "price", "color", "rack", "occasions", "styles", "available", "stockCheckedAt", "createdAt"]
+      "required": ["sku", "sourceType", "shopName", "category", "name", "price", "color", "occasions", "styles", "available", "approved", "createdAt"]
     },
-    "StylingSession": {
-      "title": "StylingSession",
-      "description": "Client styling brief, curated look summaries, reactions, and final purchase outcome.",
+    "ItemRequest": {
+      "title": "ItemRequest",
+      "description": "Shopper order/callback request for a local shop item. Readable by the shopper, the owning approved shopkeeper, or admin. Status updates by admin only.",
       "type": "object",
       "properties": {
-        "storeId": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "staffUid": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "staffEmail": {
-          "type": "string",
-          "maxLength": 160
-        },
-        "occasion": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 80
-        },
-        "budget": {
-          "type": "number"
-        },
-        "styleWords": {
-          "type": "array"
-        },
-        "useColors": {
-          "type": "array"
-        },
-        "avoidColors": {
-          "type": "array"
-        },
-        "owned": {
-          "type": "object"
-        },
-        "excludedShownCount": {
-          "type": "number"
-        },
-        "looksBuiltCount": {
-          "type": "number"
-        },
-        "failureReason": {
-          "type": "string",
-          "maxLength": 600
-        },
-        "looksSummary": {
-          "type": "array"
-        },
-        "reactions": {
-          "type": "array"
-        },
-        "lastReaction": {
-          "type": "string",
-          "maxLength": 64
-        },
-        "outcome": {
-          "type": "string",
-          "enum": ["pending", "bought", "not_bought"]
-        },
-        "billAmount": {
-          "type": "number"
-        },
-        "outcomeReason": {
-          "type": "string",
-          "maxLength": 300
-        },
-        "customerName": {
-          "type": "string",
-          "maxLength": 120
-        },
-        "outcomeRecordedAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userEmail": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "productSku": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "productPrice": { "type": "number" },
+        "shopId": { "type": "string", "maxLength": 128 },
+        "shopOwnerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "shopName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "area": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "shopDelivers": { "type": "boolean" },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 20, "pattern": "^[0-9+\\-() ]+$" },
+        "address": { "type": "string", "minLength": 5, "maxLength": 400 },
+        "consentGiven": { "type": "boolean" },
+        "consentText": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "adminNote": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["new", "confirmed", "delivered", "cancelled", "returned"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["storeId", "staffUid", "staffEmail", "occasion", "budget", "styleWords", "useColors", "avoidColors", "owned", "excludedShownCount", "looksBuiltCount", "failureReason", "looksSummary", "reactions", "lastReaction", "outcome", "outcomeReason", "createdAt", "updatedAt"]
-    },
-    "Sale": {
-      "title": "Sale",
-      "description": "Immutable completed sale ledger entry linked to a store session.",
-      "type": "object",
-      "properties": {
-        "storeId": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "sessionId": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "staffUid": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "customerName": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120
-        },
-        "lookTitle": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 160
-        },
-        "items": {
-          "type": "array"
-        },
-        "totalAmount": {
-          "type": "number"
-        },
-        "reason": {
-          "type": "string",
-          "maxLength": 300
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        }
-      },
-      "required": ["storeId", "sessionId", "staffUid", "customerName", "lookTitle", "items", "totalAmount", "reason", "createdAt"]
-    },
-    "Invoice": {
-      "title": "Invoice",
-      "description": "Immutable tax invoice linked to a store sale.",
-      "type": "object",
-      "properties": {
-        "storeId": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "saleId": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "invoiceNumber": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 64
-        },
-        "customerName": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120
-        },
-        "subtotal": {
-          "type": "number"
-        },
-        "gstAmount": {
-          "type": "number"
-        },
-        "totalAmount": {
-          "type": "number"
-        },
-        "status": {
-          "type": "string",
-          "enum": ["issued", "paid", "void"]
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        }
-      },
-      "required": ["storeId", "saleId", "invoiceNumber", "customerName", "subtotal", "gstAmount", "totalAmount", "status", "createdAt"]
-    },
-    "Subscription": {
-      "title": "Subscription",
-      "description": "Store SaaS subscription plan. Writable by admin only; readable by store members.",
-      "type": "object",
-      "properties": {
-        "storeId": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "plan": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 80
-        },
-        "status": {
-          "type": "string",
-          "enum": ["active", "trial", "past_due", "cancelled"]
-        },
-        "amountInr": {
-          "type": "number"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
-      },
-      "required": ["storeId", "plan", "status", "amountInr", "updatedAt"]
+      "required": ["userId", "userEmail", "productId", "productName", "productSku", "productPrice", "shopName", "area", "shopDelivers", "customerName", "phone", "address", "consentGiven", "consentText", "status", "createdAt", "updatedAt"]
     },
     "Payment": {
       "title": "Payment",
-      "description": "Recorded subscription payment. Writable by admin only; readable by store members.",
+      "description": "Shopkeeper payment/settlement record. Admin creates, updates, and deletes. Approved shopkeepers read only their own shop's payments.",
       "type": "object",
       "properties": {
-        "storeId": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "subscriptionId": {
-          "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "amountInr": {
-          "type": "number"
-        },
-        "method": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 80
-        },
-        "status": {
-          "type": "string",
-          "enum": ["captured", "pending", "failed", "refunded"]
-        },
-        "paidAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "shopId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "shopName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "shopOwnerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requestId": { "type": "string", "maxLength": 128 },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "enum": ["INR"] },
+        "status": { "type": "string", "enum": ["pending", "paid", "refunded", "cancelled"] },
+        "method": { "type": "string", "enum": ["upi", "bank_transfer", "cash", "card", "other"] },
+        "reference": { "type": "string", "maxLength": 120 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["storeId", "subscriptionId", "amountInr", "method", "status", "paidAt"]
+      "required": ["shopId", "shopName", "shopOwnerUid", "amount", "currency", "status", "method", "createdAt", "updatedAt"]
+    },
+    "AnalyticsEvent": {
+      "title": "AnalyticsEvent",
+      "description": "Non-PII activity event (search, link_click, order_request). Requires verified Google sign-in to create (zero public writes). Readable by admin only.",
+      "type": "object",
+      "properties": {
+        "eventType": { "type": "string", "enum": ["search", "link_click", "order_request"] },
+        "category": { "type": "string", "enum": ["outfit", "jewellery", "footwear", "bag"] },
+        "sourceType": { "type": "string", "enum": ["all", "local_shop", "online"] },
+        "isAffiliate": { "type": "boolean" },
+        "area": { "type": "string", "maxLength": 80 },
+        "occasion": { "type": "string", "maxLength": 80 },
+        "budgetBand": { "type": "string", "maxLength": 32 },
+        "productId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["eventType", "createdAt"]
     }
   },
   "firestore": {
-    "/admins/{adminId}": {
-      "schema": { "$ref": "#/entities/Admin" },
-      "description": "Admin role grant documents."
-    },
-    "/stores/{storeId}": {
-      "schema": { "$ref": "#/entities/Store" },
-      "description": "Store tenant records and invite allowlists."
-    },
-    "/users/{userId}": {
-      "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "User profiles scoped to a single storeId and immutable role."
+    "/shops/{shopId}": {
+      "schema": { "$ref": "#/entities/Shop" },
+      "description": "Public read when approved & active; owner read own; verified user creates pending shop; admin approves/manages all."
     },
     "/products/{productId}": {
       "schema": { "$ref": "#/entities/Product" },
-      "description": "Store-scoped catalog inventory items."
+      "description": "Public read when approved & available; approved shopkeeper creates pending & edits own; admin manages/approves all."
     },
-    "/sessions/{sessionId}": {
-      "schema": { "$ref": "#/entities/StylingSession" },
-      "description": "Store-scoped client styling sessions and outcomes."
-    },
-    "/sales/{saleId}": {
-      "schema": { "$ref": "#/entities/Sale" },
-      "description": "Store-scoped completed sales ledger."
-    },
-    "/invoices/{invoiceId}": {
-      "schema": { "$ref": "#/entities/Invoice" },
-      "description": "Store-scoped GST invoices."
-    },
-    "/subscriptions/{subId}": {
-      "schema": { "$ref": "#/entities/Subscription" },
-      "description": "Store subscriptions (read: store member/admin; write: admin only)."
+    "/itemRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/ItemRequest" },
+      "description": "Read: shopper own, owning approved shopkeeper own, or admin. Create: verified shopper. Update/delete: admin only."
     },
     "/payments/{paymentId}": {
       "schema": { "$ref": "#/entities/Payment" },
-      "description": "Subscription payments (read: store member/admin; write: admin only)."
+      "description": "Read: owning approved shopkeeper own or admin. Write: admin only."
+    },
+    "/analyticsEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/AnalyticsEvent" },
+      "description": "Create: verified signed-in user only (no public writes, no PII). Read: admin only. Immutable."
     }
   }
 }

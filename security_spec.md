@@ -1,23 +1,44 @@
-# SENSEL Security Specification
+# SENSEL Marketplace Security Specification (Authoritative Role Model)
 
-## 1. Data Invariants
-1. **Store Tenant Isolation**: Every document in `products`, `sessions`, `sales`, `invoices`, `subscriptions`, and `payments` belongs to exactly one existing `storeId`. A signed-in member of Store A can NEVER read or write data belonging to Store B.
-2. **Immutable Identity & Role**: Once a `users/{uid}` document is created, its `uid`, `email`, `role`, `storeId`, and `createdAt` cannot be modified by the user. Self-registration requires a matching entry in `stores/{storeId}.invites[email]` and can only assign `'owner'` or `'staff'` (never `'admin'`).
-3. **Admin-Only Billing**: `subscriptions` and `payments` can be read by members of the matching store or an admin, but can ONLY be created, updated, or deleted by a verified platform admin.
-4. **Verified Auth & Strict Timestamps**: All writes require `request.auth != null && request.auth.token.email_verified == true`. Server timestamps (`request.time`) are enforced for `createdAt`, `updatedAt`, `lastLoginAt`, and `paidAt`.
-5. **Bounded Schemas & Anti-Poisoning**: Every document ID path variable is validated with `isValidId()`. Every string and list enforces `.size()` limits. Exact required/allowed keys are enforced with `hasAll`/`hasOnly`.
-6. **Outcome Terminal Protection**: Once a session `outcome` changes from `'pending'` to `'bought'` or `'not_bought'`, regular staff cannot overwrite it (only store owners or admins may amend it).
+## Database Identity
+- **Firebase Project ID**: `confident-reflector-s8spf`
+- **Dedicated Firestore Database ID**: `ai-studio-c82bb5f8-384f-47e2-a656-364180f0d828`
 
-## 2. The "Dirty Dozen" Adversarial Payloads
-1. **Cross-Store Product Read**: Store A staff tries to `get` or `list` a product with `storeId: "store-b"`. -> `PERMISSION_DENIED`.
-2. **Cross-Store Product Create**: Store A staff tries to `create` a product with `storeId: "store-b"`. -> `PERMISSION_DENIED`.
-3. **Self-Role Escalation**: Store staff updates their own `users/{uid}` with `{ role: "admin" }`. -> `PERMISSION_DENIED`.
-4. **Self-Store Hopping**: Store staff updates their own `users/{uid}` with `{ storeId: "store-b" }`. -> `PERMISSION_DENIED`.
-5. **Uninvited Registration**: Uninvited Google user attempts to `setDoc` `users/{uid}` with `{ role: "owner", storeId: "store-a" }`. -> `PERMISSION_DENIED`.
-6. **Role Mismatch Invite Registration**: User invited as `"staff"` attempts to register with `{ role: "owner" }`. -> `PERMISSION_DENIED`.
-7. **Owner Subscription Write**: Store owner attempts to `create` a document in `subscriptions`. -> `PERMISSION_DENIED`.
-8. **Staff Payment Write**: Store staff attempts to `create` or `update` a document in `payments`. -> `PERMISSION_DENIED`.
-9. **Ghost / Shadow Field Injection**: Staff creates a product with an extra undeclared field `{ isVerified: true }`. -> `PERMISSION_DENIED`.
-10. **Email Spoofing (Unverified)**: Request claims `email: "pinakin.workmail@gmail.com"` with `email_verified: false`. -> `PERMISSION_DENIED`.
-11. **ID Poisoning**: Client writes to `/products/` with a 1500-char document ID or invalid characters (`../hack`). -> `PERMISSION_DENIED`.
-12. **Client Timestamp Tampering / Negative Price**: Client creates a product with `price: -500` or backdated `createdAt`. -> `PERMISSION_DENIED`.
+## Role & Access Model
+1. **Default-Deny & Zero Public Writes**:
+   - Every unspecified collection (including `/admins`, `/users`, `/stores`, `/sessions`, `/sales`, `/invoices`, `/subscriptions`) is completely denied.
+   - **No unauthenticated write access exists on any collection.** Even `/analyticsEvents` requires a verified Google sign-in to create.
+2. **Admin (ONLY verified `pinakin.workmail@gmail.com`)**:
+   - Checked strictly via `request.auth != null && request.auth.token.email_verified == true && 'email' in request.auth.token && request.auth.token.email is string && request.auth.token.email.lower() == 'pinakin.workmail@gmail.com'`.
+   - No `/admins/{uid}` fallback or secondary admin grant exists.
+   - Admin can read, create, update, approve, and delete all `/shops`, `/products`, `/itemRequests`, and `/payments`, and read `/analyticsEvents`.
+3. **Approved Shopkeepers**:
+   - A shopkeeper owns a `/shops/{shopId}` document where `ownerUid == request.auth.uid`.
+   - Shopkeepers may submit a **pending** shop application (`approved == false`, `active == false`). Only Admin can set `approved == true`, `active == true`, or change `ownerUid` / `ownerEmail`.
+   - **Approved** shopkeepers (`approved == true && ownerUid == request.auth.uid`) can:
+     - Read their own shop and their own products (approved or pending).
+     - **Create** products linked to their own approved shop with `ownerUid == request.auth.uid` and `approved == false` (Admin approves before shoppers see them).
+     - **Update** only their own products (`ownerUid == request.auth.uid`, immutable `ownerUid`, `shopId`, `approved`, `createdAt`). Cannot edit or delete other shopkeepers' products.
+     - **Read** only their own orders (`/itemRequests` where `shopOwnerUid == request.auth.uid`).
+     - **Read** only their own payments (`/payments` where `shopOwnerUid == request.auth.uid`). Cannot create, edit, or delete payments.
+4. **Shoppers & Public Visitors**:
+   - Unauthenticated visitors and shoppers can read **only** `/products` where `approved == true && available == true`, and `/shops` where `approved == true && active == true`.
+   - Shoppers must sign in with a verified Google account to submit a local shop item request (`/itemRequests`) with `consentGiven == true`, `status == 'new'`, and `shopOwnerUid` matching the shop record (or `''` for sample previews).
+   - Shoppers can read **only** their own requests (`userId == request.auth.uid`).
+
+## Adversarial Cases (Must Return PERMISSION_DENIED)
+1. Unauthenticated write to `/products`, `/shops`, `/itemRequests`, `/payments`, or `/analyticsEvents`.
+2. Non-admin (even with an `/admins/{uid}` doc) attempts Admin action or approves a shop/product.
+3. Unverified spoofed email `pinakin.workmail@gmail.com` (`email_verified: false`).
+4. Pending (unapproved) shopkeeper tries to create/edit a product or read orders/payments.
+5. Approved shopkeeper A tries to create/edit a product under shopkeeper B's `shopId` or `ownerUid`.
+6. Approved shopkeeper tries to self-approve a product (`approved: true`) or shop.
+7. Approved shopkeeper tries to create/modify a payment or read shopkeeper B's orders/payments.
+8. Shopper tries to query `/products` without `approved == true && available == true`.
+9. Shopper tries to read another shopper's `/itemRequests` or inject a mismatched `shopOwnerUid`.
+10. Public/unauthenticated read of `/itemRequests`, `/payments`, `/analyticsEvents`, or `/admins`.
+11. Unsafe `productUrl` (`javascript:...`) or missing `area`/`delivers` on local shop items.
+12. Analytics event containing personal detail fields (`userEmail`, `phone`, `searchText`, etc.) or forged timestamp.
+
+## Server-Side Enforcement Note
+- Because this app runs on a Google-hosted (Starter Tier) Firebase project where IAM roles for `firebase-admin` Firestore access are not available to preview containers, **Firestore Security Rules** are the authoritative server-side enforcement layer. Do not add `firebase-admin` Firestore read/write code unless the project is upgraded to a user-owned Google Cloud project with IAM granted.

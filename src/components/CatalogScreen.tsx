@@ -1,220 +1,291 @@
 import React, { useMemo, useState } from 'react';
-import { CATEGORIES } from '../data/constants';
 import {
-  formatCheckedDate,
-  formatINR,
-  getColorHex,
-  getItemVisualSrc,
-} from '../lib/rulesEngine';
-import type { CategoryKey, ProductRecord } from '../types';
+  ALL_AREAS_LABEL,
+  CATEGORIES,
+  OCCASIONS,
+} from '../data/marketplaceData';
+import { formatINR, getColorHex, getItemVisualSrc } from '../lib/rulesEngine';
+import { getSafeProductUrl } from '../lib/validation';
+import type { CategoryKey, ProductRecord, SourceFilterKey } from '../types';
 
 interface CatalogScreenProps {
-  catalog: ProductRecord[];
-  seeding: boolean;
-  onSeedSampleProducts: () => void;
-  onOpenCsvModal: () => void;
-  onOpenCatalogModal: (editId?: string) => void;
-  onToggleAvailable: (item: ProductRecord) => void;
-  onMarkStockCheckedToday: (item: ProductRecord) => void;
-  onDeleteItem: (item: ProductRecord) => void;
+  products: ProductRecord[];
+  availableAreas: string[];
+  isLiveData: boolean;
+  onStartFromProduct: (product: ProductRecord) => void;
+  onRequestLocalItem: (product: ProductRecord) => void;
+  onLinkClick: (product: ProductRecord) => void;
+  onFilterSearch: (info: {
+    sourceType: SourceFilterKey;
+    area: string;
+    occasion: string;
+    category: 'all' | CategoryKey;
+  }) => void;
 }
 
 export function CatalogScreen({
-  catalog,
-  seeding,
-  onSeedSampleProducts,
-  onOpenCsvModal,
-  onOpenCatalogModal,
-  onToggleAvailable,
-  onMarkStockCheckedToday,
-  onDeleteItem,
+  products,
+  availableAreas,
+  isLiveData,
+  onStartFromProduct,
+  onRequestLocalItem,
+  onLinkClick,
+  onFilterSearch,
 }: CatalogScreenProps) {
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<'all' | CategoryKey>('all');
-
-  const filters = useMemo(
-    () => [
-      { key: 'all' as const, label: `All (${catalog.length})` },
-      ...CATEGORIES.map((c) => ({
-        key: c.key,
-        label: `${c.label} (${catalog.filter((i) => i.category === c.key).length})`,
-      })),
-    ],
-    [catalog],
-  );
+  const [category, setCategory] = useState<'all' | CategoryKey>('all');
+  const [sourceFilter, setSourceFilter] = useState<SourceFilterKey>('all');
+  const [area, setArea] = useState<string>(ALL_AREAS_LABEL);
+  const [occasion, setOccasion] = useState<string>('All Occasions');
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim();
-    return catalog.filter((item) => {
-      if (filter !== 'all' && item.category !== filter) return false;
+    return products.filter((item) => {
+      if (category !== 'all' && item.category !== category) return false;
+      if (sourceFilter !== 'all' && item.sourceType !== sourceFilter) return false;
+      if (
+        area !== ALL_AREAS_LABEL &&
+        item.sourceType === 'local_shop' &&
+        item.area !== area
+      ) {
+        return false;
+      }
+      if (area !== ALL_AREAS_LABEL && item.sourceType === 'online' && sourceFilter === 'local_shop') {
+        return false;
+      }
+      if (occasion !== 'All Occasions' && !item.occasions.includes(occasion)) return false;
       if (!q) return true;
-      return `${item.name} ${item.sku || ''} ${item.rack} ${item.color} ${item.subtype || ''} ${(item.styles || []).join(' ')}`
+      return `${item.name} ${item.sku} ${item.color} ${item.shopName} ${item.sellerName} ${item.area} ${item.subtype} ${item.styles.join(' ')}`
         .toLowerCase()
         .includes(q);
     });
-  }, [catalog, filter, search]);
+  }, [area, category, occasion, products, search, sourceFilter]);
 
   return (
-    <section className="screen">
+    <section>
       <div className="section-head">
         <div>
-          <h2 className="section-title">Store Catalog Management</h2>
+          <h2 className="section-title">
+            {isLiveData ? 'Available catalog' : 'Sample local & online catalog'}
+          </h2>
           <p className="section-sub">
-            Tracks availability and the date each item&apos;s stock was last checked.
+            {products.length} available{' '}
+            {products.length === 1 ? 'listing' : 'listings'} across local shops and online sellers.
           </p>
-        </div>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            className="btn btn-soft"
-            onClick={onSeedSampleProducts}
-            disabled={seeding}
-          >
-            {seeding ? 'Seeding…' : 'Seed Sample Products'}
-          </button>
-          <button type="button" className="btn btn-outline" onClick={onOpenCsvModal}>
-            ⬆ Import CSV
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => onOpenCatalogModal(undefined)}
-          >
-            + Add New Item
-          </button>
         </div>
       </div>
 
       <div className="catalog-toolbar">
         <input
           type="text"
-          className="text-input catalog-search"
-          placeholder="Search by name, SKU, rack, style, or colour..."
+          aria-label="Search catalog"
+          className="text-input"
+          style={{ flex: 1, minWidth: 220 }}
+          placeholder="Search by item, colour, style, shop, or seller..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <div className="chip-group">
-          {filters.map((f) => (
-            <button
-              key={f.key}
-              type="button"
-              className={`chip ${filter === f.key ? 'selected' : ''}`}
-              onClick={() => setFilter(f.key)}
-            >
-              {f.label}
-            </button>
+        <select
+          aria-label="Filter by source"
+          className="select-input"
+          style={{ width: 170 }}
+          value={sourceFilter}
+          onChange={(e) => {
+            const next = e.target.value as SourceFilterKey;
+            setSourceFilter(next);
+            onFilterSearch({ sourceType: next, area, occasion, category });
+          }}
+        >
+          <option value="all">Local &amp; Online</option>
+          <option value="local_shop">Local Shops</option>
+          <option value="online">Online Sellers</option>
+        </select>
+        <select
+          aria-label="Filter by neighbourhood area"
+          className="select-input"
+          style={{ width: 195 }}
+          value={area}
+          onChange={(e) => {
+            const next = e.target.value;
+            setArea(next);
+            onFilterSearch({ sourceType: sourceFilter, area: next, occasion, category });
+          }}
+        >
+          {availableAreas.map((a) => (
+            <option key={a} value={a}>
+              {a}
+            </option>
           ))}
-        </div>
+        </select>
+        <select
+          aria-label="Filter by occasion"
+          className="select-input"
+          style={{ width: 185 }}
+          value={occasion}
+          onChange={(e) => {
+            const next = e.target.value;
+            setOccasion(next);
+            onFilterSearch({ sourceType: sourceFilter, area, occasion: next, category });
+          }}
+        >
+          <option value="All Occasions">All Occasions</option>
+          {OCCASIONS.map((o) => (
+            <option key={o} value={o}>
+              {o}
+            </option>
+          ))}
+        </select>
       </div>
 
-      <div className="catalog-grid">
-        {filtered.length === 0 ? (
-          <div
-            className="card"
-            style={{ gridColumn: '1 / -1', textAlign: 'center', color: 'var(--ink-muted)' }}
-          >
-            No products found. Click <strong>Seed Sample Products</strong> or{' '}
-            <strong>Import CSV</strong>.
-          </div>
-        ) : (
-          filtered.map((item) => (
-            <div
-              key={item.id}
-              className={`catalog-card ${item.available === true ? '' : 'unavailable'}`}
+      <div className="option-group" style={{ marginBottom: 24 }}>
+        <button
+          type="button"
+          className={`opt-btn ${category === 'all' ? 'selected' : ''}`}
+          onClick={() => setCategory('all')}
+        >
+          All ({products.length})
+        </button>
+        {CATEGORIES.map((c) => {
+          const count = products.filter((p) => p.category === c.key).length;
+          return (
+            <button
+              key={c.key}
+              type="button"
+              className={`opt-btn ${category === c.key ? 'selected' : ''}`}
+              onClick={() => setCategory(c.key)}
             >
-              <div className="catalog-card-top">
-                <div className="item-thumb">
-                  <img src={getItemVisualSrc(item)} alt={item.name} />
+              {c.label} ({count})
+            </button>
+          );
+        })}
+      </div>
+
+      {filtered.length === 0 ? (
+        <div
+          className="panel"
+          style={{ textAlign: 'center', color: 'var(--ink-muted)', padding: 40 }}
+        >
+          No available products match these filters. Try clearing your search or choosing{' '}
+          {ALL_AREAS_LABEL}.
+        </div>
+      ) : (
+        <div className="catalog-grid">
+          {filtered.map((item) => {
+            const safeUrl =
+              item.sourceType === 'online' ? getSafeProductUrl(item.productUrl) : null;
+            return (
+              <article key={item.id} className="catalog-card">
+                <div className="catalog-media">
+                  <img
+                    src={getItemVisualSrc(item)}
+                    alt={`${item.name} illustration`}
+                    referrerPolicy="no-referrer"
+                  />
                 </div>
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div className="item-cat">
+                <div className="catalog-body">
+                  <div className="meta-line" style={{ fontSize: 12 }}>
+                    <span style={{ textTransform: 'capitalize' }}>{item.category}</span>
+                    <span aria-hidden="true">·</span>
                     <span>
-                      {item.category} • {item.subtype || ''}
+                      {item.sourceType === 'local_shop' ? 'Local shop' : 'Online'}
                     </span>
-                    <span>{item.sku || item.id.slice(0, 6)}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{item.sku}</span>
                   </div>
-                  <div className="item-name" style={{ whiteSpace: 'normal' }}>
+                  <h3
+                    style={{
+                      margin: '2px 0',
+                      fontSize: 17,
+                      fontFamily: 'var(--font-sans)',
+                      fontWeight: 600,
+                    }}
+                  >
                     {item.name}
-                  </div>
-                  <div style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
+                  </h3>
+                  <div className="meta-line" style={{ fontSize: 13 }}>
                     <span
                       className="swatch"
-                      style={{
-                        display: 'inline-block',
-                        verticalAlign: 'middle',
-                        width: 11,
-                        height: 11,
-                        background: getColorHex(item.color),
-                        marginRight: 4,
-                      }}
+                      style={{ width: 11, height: 11, background: getColorHex(item.color) }}
                     />
-                    {item.color} • {item.rack}
+                    <span>{item.color}</span>
+                    {item.sourceType === 'local_shop' && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>{item.area}</span>
+                      </>
+                    )}
+                  </div>
+                  {item.sourceType === 'local_shop' ? (
+                    <div style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginTop: 2 }}>
+                      {item.shopName} · Delivers:{' '}
+                      <strong style={{ color: 'var(--ink)' }}>
+                        {item.delivers ? 'Yes' : 'No'}
+                      </strong>
+                    </div>
+                  ) : (
+                    <div style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginTop: 2 }}>
+                      Seller: {item.sellerName || item.shopName}
+                      {safeUrl ? (
+                        <>
+                          {' · '}
+                          <a
+                            href={safeUrl}
+                            target="_blank"
+                            rel={
+                              item.isAffiliate
+                                ? 'noopener noreferrer sponsored'
+                                : 'noopener noreferrer'
+                            }
+                            onClick={() => onLinkClick(item)}
+                            style={{ color: 'var(--brand)', fontWeight: 600 }}
+                          >
+                            {item.isAffiliate ? 'Affiliate link' : 'View product'}
+                          </a>
+                        </>
+                      ) : (
+                        ' · Sample listing (no link)'
+                      )}
+                    </div>
+                  )}
+                  <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
+                    Occasions: {item.occasions.join(', ')}
+                  </div>
+                  <div className="catalog-price-row">
+                    <strong
+                      className="tabular-nums"
+                      style={{ fontSize: 18, color: 'var(--brand)' }}
+                    >
+                      {formatINR(item.price)}
+                    </strong>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                      {item.sourceType === 'local_shop' && (
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          style={{ minHeight: 36, padding: '6px 12px', fontSize: 13 }}
+                          onClick={() => onRequestLocalItem(item)}
+                        >
+                          Request this item
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-outline"
+                        style={{ minHeight: 36, padding: '6px 12px', fontSize: 13 }}
+                        onClick={() => onStartFromProduct(item)}
+                      >
+                        {item.sourceType === 'local_shop'
+                          ? `Match in ${item.area}`
+                          : 'Match Online'}
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                }}
-              >
-                <strong style={{ fontSize: 18, color: 'var(--brand)' }}>
-                  {formatINR(item.price)}
-                </strong>
-                <button
-                  type="button"
-                  className={`chip ${item.available === true ? 'selected' : ''}`}
-                  style={{ minHeight: 34, padding: '4px 12px', fontSize: 12 }}
-                  onClick={() => onToggleAvailable(item)}
-                >
-                  {item.available === true ? '● Available' : '○ Unavailable'}
-                </button>
-              </div>
-
-              <div className="stock-checked-row">
-                <span>
-                  Stock checked: <strong>{formatCheckedDate(item.stockCheckedAt)}</strong>
-                </span>
-                <button
-                  type="button"
-                  className="btn btn-soft"
-                  style={{ minHeight: 28, padding: '3px 8px', fontSize: 11.5 }}
-                  onClick={() => onMarkStockCheckedToday(item)}
-                >
-                  ✓ Checked Today
-                </button>
-              </div>
-
-              <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
-                <strong>Occasions:</strong> {(item.occasions || []).join(', ')}
-                <br />
-                <strong>Styles:</strong> {(item.styles || []).join(', ')}
-              </div>
-
-              <div className="catalog-actions">
-                <button
-                  type="button"
-                  className="btn btn-outline"
-                  style={{ flex: 1, minHeight: 38, padding: '6px 10px', fontSize: 13 }}
-                  onClick={() => onOpenCatalogModal(item.id)}
-                >
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-danger-soft"
-                  style={{ minHeight: 38, padding: '6px 12px', fontSize: 13 }}
-                  onClick={() => onDeleteItem(item)}
-                >
-                  Delete
-                </button>
-              </div>
-            </div>
-          ))
-        )}
-      </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }

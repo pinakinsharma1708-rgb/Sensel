@@ -1,6 +1,6 @@
 {
   "name": "SENSEL",
-  "description": "In-store bridal and festive styling companion with fixed rule-based look curation, catalog management, session outcome tracking, and multi-store Firebase security.",
+  "description": "Login-free wedding and festive shopper marketplace for one city area. Choose occasion, area, budget, style, colours, items needed, and owned pieces to get 3 rule-matched complete looks using clearly labelled sample data.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

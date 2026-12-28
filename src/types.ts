@@ -1,3 +1,31 @@
+export type ViewKey =
+  | 'plan'
+  | 'looks'
+  | 'buy'
+  | 'catalog'
+  | 'sellers'
+  | 'sell'
+  | 'admin'
+  | 'shopkeeper'
+  | 'privacy'
+  | 'terms'
+  | 'refund'
+  | 'contact';
+
+export type ShopkeeperTab = 'shop' | 'products' | 'orders' | 'billing';
+export type AdminTab = 'products' | 'shops' | 'import' | 'requests' | 'payments';
+export type CategoryKey = 'outfit' | 'jewellery' | 'footwear' | 'bag';
+export type ProductSourceType = 'local_shop' | 'online';
+export type SourceFilterKey = 'all' | 'local_shop' | 'online';
+export type ItemNeedStatus = 'need' | 'owned' | 'skip';
+export type FeedbackKey = 'price' | 'colour' | 'style';
+export type ItemRequestStatus =
+  | 'new'
+  | 'confirmed'
+  | 'delivered'
+  | 'cancelled'
+  | 'returned';
+
 export enum OperationType {
   CREATE = 'create',
   UPDATE = 'update',
@@ -24,100 +52,71 @@ export interface FirestoreErrorInfo {
   };
 }
 
-export type ScreenKey = 'request' | 'looks' | 'catalog' | 'ops';
-export type UserRole = 'admin' | 'owner' | 'staff';
-export type CategoryKey = 'outfit' | 'jewellery' | 'footwear' | 'bag';
-export type OutcomeChoice = 'bought' | 'not_bought';
-export type SessionOutcome = 'pending' | OutcomeChoice;
-export type FeedbackKey = 'price' | 'colour' | 'style';
-
-export interface FirestoreTimestampLike {
-  seconds?: number;
-  nanoseconds?: number;
-  toDate?: () => Date;
-}
-
-export interface UserProfile {
+export interface SellerRecord {
   id: string;
-  uid: string;
-  email: string;
-  displayName: string;
-  photoURL?: string;
-  role: UserRole;
-  storeId: string;
-  createdAt?: FirestoreTimestampLike;
-  lastLoginAt?: FirestoreTimestampLike;
-}
-
-export interface StoreRecord {
-  id: string;
+  sourceType: ProductSourceType;
   name: string;
-  city?: string;
-  invitedEmails: string[];
-  invites: Record<string, 'owner' | 'staff'>;
+  area: string;
+  city: string;
+  delivers: boolean;
+  websiteUrl: string;
+  specialty: string;
+  categories: CategoryKey[];
   ownerUid?: string;
-  createdAt?: FirestoreTimestampLike;
-  updatedAt?: FirestoreTimestampLike;
+  ownerEmail?: string;
+  approved?: boolean;
+  active: boolean;
+  isSample?: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
 }
 
 export interface ProductRecord {
   id: string;
-  storeId: string;
   sku: string;
-  category: CategoryKey;
-  subtype?: string;
-  name: string;
-  price: number;
-  color: string;
-  rack: string;
-  occasions: string[];
-  styles: string[];
-  available: boolean;
-  stockCheckedAt: string;
-  photoDataUrl?: string;
-  createdAt?: FirestoreTimestampLike;
-  updatedAt?: FirestoreTimestampLike;
-}
-
-export interface SampleProductInput {
-  sku: string;
+  sourceType: ProductSourceType;
+  shopId: string;
+  ownerUid?: string;
+  shopName: string;
+  area: string;
+  delivers: boolean;
+  sellerName: string;
+  productUrl: string;
+  isAffiliate?: boolean;
   category: CategoryKey;
   subtype: string;
   name: string;
   price: number;
   color: string;
-  rack: string;
   occasions: string[];
   styles: string[];
   available: boolean;
-  stockCheckedAt: string;
+  approved?: boolean;
+  isSample?: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
 }
 
-export interface OwnedState {
-  outfit: boolean;
-  jewellery: boolean;
-  footwear: boolean;
-  bag: boolean;
-}
-
-export interface RequestState {
+export interface ShopperRequest {
   occasion: string;
+  area: string;
+  sourceFilter: SourceFilterKey;
+  deliversOnly: boolean;
   budget: number;
   styleWords: string[];
   useColors: string[];
   avoidColors: string[];
-  owned: OwnedState;
+  itemStatus: Record<CategoryKey, ItemNeedStatus>;
   ownedNote: string;
 }
 
-export interface SessionSignals {
+export interface MatchSignals {
   excludedShownIds: Set<string>;
   excludedFeedbackIds: Set<string>;
   boostedIds: Set<string>;
   avoidMoreColors: Set<string>;
   avoidStyleTags: Set<string>;
   maxPriceCeiling: number | null;
-  budgetMultiplier: number;
 }
 
 export interface CuratedLook {
@@ -126,123 +125,92 @@ export interface CuratedLook {
   title: string;
   subtitle: string;
   neededCategories: CategoryKey[];
+  ownedCategories: string[];
   skippedCategories: string[];
   items: Partial<Record<CategoryKey, ProductRecord>>;
   totalPrice: number;
-  loved: boolean;
+  sellerCount: number;
+  saved: boolean;
   signature: string;
   occasion?: string;
+  area?: string;
+  savedAt?: string;
 }
 
 export interface CurationResult {
   looks: CuratedLook[];
+  ownedCategories: { key: CategoryKey; label: string }[];
   skippedCategories: { key: CategoryKey; label: string }[];
+  neededCategories: { key: CategoryKey; label: string }[];
   totalValidFound: number;
   failureReason: string;
   partialReason: string;
+  scopeCount: number;
 }
 
-export interface ReactionLogEntry {
-  type: string;
-  at: string;
-  [key: string]: unknown;
-}
-
-export interface LookSummary {
-  title: string;
-  totalPrice: number;
-  loved: boolean;
-  itemIds: string[];
-}
-
-export interface SessionRecord {
+export interface ItemRequestRecord {
   id: string;
-  storeId: string;
-  staffUid: string;
-  staffEmail: string;
-  occasion: string;
-  budget: number;
-  styleWords: string[];
-  useColors: string[];
-  avoidColors: string[];
-  owned: OwnedState;
-  excludedShownCount: number;
-  looksBuiltCount: number;
-  failureReason: string;
-  looksSummary: LookSummary[];
-  reactions: ReactionLogEntry[];
-  lastReaction: string;
-  outcome: SessionOutcome;
-  billAmount?: number | null;
-  outcomeReason: string;
-  customerName?: string;
-  outcomeRecordedAt?: FirestoreTimestampLike;
-  createdAt?: FirestoreTimestampLike;
-  updatedAt?: FirestoreTimestampLike;
-}
-
-export interface SaleItem {
+  userId: string;
+  userEmail: string;
   productId: string;
-  name: string;
-  category: CategoryKey;
-  price: number;
-}
-
-export interface SaleRecord {
-  id: string;
-  storeId: string;
-  sessionId: string;
-  staffUid: string;
+  productName: string;
+  productSku: string;
+  productPrice: number;
+  shopId: string;
+  shopOwnerUid?: string;
+  shopName: string;
+  area: string;
+  shopDelivers: boolean;
   customerName: string;
-  lookTitle: string;
-  items: SaleItem[];
-  totalAmount: number;
-  reason: string;
-  createdAt?: FirestoreTimestampLike;
+  phone: string;
+  address: string;
+  consentGiven: boolean;
+  consentText: string;
+  notes: string;
+  adminNote: string;
+  status: ItemRequestStatus;
+  createdAt?: unknown;
+  updatedAt?: unknown;
 }
 
-export interface InvoiceRecord {
-  id: string;
-  storeId: string;
-  saleId: string;
-  invoiceNumber: string;
-  customerName: string;
-  subtotal: number;
-  gstAmount: number;
-  totalAmount: number;
-  status: 'issued' | 'paid' | 'void';
-  createdAt?: FirestoreTimestampLike;
+export type AnalyticsEventType = 'search' | 'link_click' | 'order_request';
+
+export interface AnalyticsEventInput {
+  eventType: AnalyticsEventType;
+  category?: CategoryKey;
+  sourceType?: SourceFilterKey;
+  isAffiliate?: boolean;
+  area?: string;
+  occasion?: string;
+  budgetBand?: string;
+  productId?: string;
 }
 
-export interface SubscriptionRecord {
-  id: string;
-  storeId: string;
-  plan: string;
-  status: 'active' | 'trial' | 'past_due' | 'cancelled';
-  amountInr: number;
-  updatedAt?: FirestoreTimestampLike;
+export interface AnalyticsSummary {
+  searches: number;
+  linkClicks: number;
+  affiliateClicks: number;
+  orderRequests: number;
+  totalEvents: number;
+  topOccasions: { label: string; count: number }[];
+  topAreas: { label: string; count: number }[];
 }
+
+export type PaymentStatus = 'pending' | 'paid' | 'refunded' | 'cancelled';
+export type PaymentMethod = 'upi' | 'bank_transfer' | 'cash' | 'card' | 'other';
 
 export interface PaymentRecord {
   id: string;
-  storeId: string;
-  subscriptionId: string;
-  amountInr: number;
-  method: string;
-  status: 'captured' | 'pending' | 'failed' | 'refunded';
-  paidAt?: FirestoreTimestampLike;
-}
-
-export interface CsvProductRow {
-  sku: string;
-  name: string;
-  category: CategoryKey;
-  subtype: string;
-  price: number;
-  color: string;
-  rack: string;
-  occasions: string[];
-  styles: string[];
-  available: boolean;
-  stockCheckedAt: string;
+  shopId: string;
+  shopName: string;
+  shopOwnerUid: string;
+  requestId: string;
+  amount: number;
+  currency: 'INR';
+  status: PaymentStatus;
+  method: PaymentMethod;
+  reference: string;
+  notes: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
 }

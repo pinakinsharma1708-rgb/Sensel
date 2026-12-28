@@ -1,0 +1,2351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SENSEL — Bridal &amp; Festive Styling Companion</title>
+  <style>
+    :root {
+      --bg: #faf6f0;
+      --surface: #ffffff;
+      --surface-alt: #f4ede4;
+      --ink: #1f1719;
+      --ink-muted: #6c5d61;
+      --brand: #63192b;
+      --brand-dark: #450f1d;
+      --brand-soft: #f7eaed;
+      --gold: #b58938;
+      --gold-soft: #fbf4e4;
+      --emerald: #1d5e48;
+      --emerald-soft: #e6f3ee;
+      --danger: #a62626;
+      --danger-soft: #fceaea;
+      --border: #e6dcd0;
+      --shadow-sm: 0 2px 8px rgba(31, 23, 25, 0.05);
+      --shadow-md: 0 8px 24px rgba(31, 23, 25, 0.08);
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-pill: 999px;
+      --font-serif: "Georgia", "Times New Roman", serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.4;
+      font-size: 16px;
+      min-height: 100vh;
+    }
+
+    .auth-gate {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px;
+      background: radial-gradient(circle at top right, #f3e6d7 0%, var(--bg) 55%);
+    }
+
+    .auth-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 24px;
+      padding: 36px 32px; max-width: 460px; width: 100%; box-shadow: var(--shadow-md); text-align: center;
+    }
+
+    .auth-logo {
+      width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 16px;
+      background: linear-gradient(135deg, var(--brand), var(--brand-dark));
+      color: #f6dfaa; display: grid; place-items: center;
+      font-family: var(--font-serif); font-size: 30px; font-weight: 700;
+    }
+
+    .google-btn {
+      width: 100%; min-height: 52px; border-radius: var(--radius-md);
+      border: 1.5px solid var(--border); background: #fff; color: var(--ink);
+      font-size: 16px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 12px;
+      margin-top: 18px; box-shadow: var(--shadow-sm);
+    }
+
+    .config-warning {
+      margin-top: 18px; background: var(--gold-soft); border: 1px solid #e3c894;
+      border-radius: var(--radius-md); padding: 12px; font-size: 13px; text-align: left; color: #6b4c14;
+    }
+
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border); padding: 10px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+    }
+
+    .brand-lockup { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--brand), var(--brand-dark));
+      color: #f6dfaa; display: grid; place-items: center;
+      font-family: var(--font-serif); font-size: 20px; font-weight: 700;
+    }
+    .brand-title { font-family: var(--font-serif); font-size: 21px; font-weight: 700; letter-spacing: 2px; color: var(--brand); margin: 0; line-height: 1.1; }
+    .brand-sub { font-size: 12px; color: var(--ink-muted); }
+
+    .nav-tabs { display: flex; background: var(--surface-alt); padding: 4px; border-radius: var(--radius-pill); gap: 4px; flex-wrap: wrap; }
+    .nav-tab {
+      border: none; background: transparent; color: var(--ink-muted); font-weight: 600; font-size: 13.5px;
+      padding: 9px 15px; border-radius: var(--radius-pill); cursor: pointer; min-height: 42px;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .nav-tab.active { background: var(--brand); color: #fff; box-shadow: var(--shadow-sm); }
+
+    .topbar-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .user-pill {
+      display: inline-flex; align-items: center; gap: 8px; background: var(--surface-alt);
+      padding: 6px 12px; border-radius: var(--radius-pill); font-size: 13px; font-weight: 600;
+    }
+    .role-tag {
+      background: var(--brand); color: #fff; font-size: 10px; text-transform: uppercase;
+      letter-spacing: 0.7px; padding: 2px 7px; border-radius: var(--radius-pill);
+    }
+
+    .btn {
+      border: 1px solid transparent; border-radius: var(--radius-md); padding: 10px 16px;
+      min-height: 44px; font-size: 14.5px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-family: inherit;
+    }
+    .btn-primary { background: var(--brand); color: #fff; }
+    .btn-primary:hover { background: var(--brand-dark); }
+    .btn-gold { background: var(--gold); color: #fff; }
+    .btn-outline { background: var(--surface); border-color: var(--border); color: var(--ink); }
+    .btn-soft { background: var(--surface-alt); color: var(--ink); }
+    .btn-danger-soft { background: var(--danger-soft); color: var(--danger); border-color: #f3c4c4; }
+    .btn-emerald-soft { background: var(--emerald-soft); color: var(--emerald); border-color: #b7decb; }
+
+    .badge {
+      display: inline-flex; align-items: center; justify-content: center; padding: 2px 9px;
+      border-radius: var(--radius-pill); font-size: 12px; font-weight: 700;
+      background: var(--gold-soft); color: #825e1b;
+    }
+
+    .container { max-width: 1280px; margin: 0 auto; padding: 22px 24px 48px; }
+    .screen { display: none; }
+    .screen.active { display: block; animation: fadeIn 0.2s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .section-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+    .section-title { font-family: var(--font-serif); font-size: 27px; margin: 0 0 4px; }
+    .section-sub { margin: 0; color: var(--ink-muted); font-size: 15px; }
+
+    .form-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 20px; align-items: start; }
+    @media (max-width: 900px) { .form-grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+      padding: 20px; box-shadow: var(--shadow-sm);
+    }
+    .card + .card { margin-top: 16px; }
+
+    .field-label {
+      display: flex; align-items: center; justify-content: space-between; font-size: 13.5px;
+      font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px; color: var(--brand); margin-bottom: 12px;
+    }
+    .field-hint { font-size: 12px; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--ink-muted); }
+
+    .chip-group { display: flex; flex-wrap: wrap; gap: 9px; }
+    .chip {
+      border: 1.5px solid var(--border); background: var(--surface); color: var(--ink);
+      border-radius: var(--radius-pill); padding: 9px 16px; min-height: 44px; font-size: 14px;
+      font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+    }
+    .chip.selected { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); }
+    .chip.avoid-selected { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); text-decoration: line-through; }
+
+    .swatch { width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(0,0,0,0.18); flex-shrink: 0; }
+    .budget-display-row { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; flex-wrap: wrap; }
+
+    .rupee-input-wrap {
+      display: flex; align-items: center; background: var(--surface-alt); border: 1.5px solid var(--border);
+      border-radius: var(--radius-md); padding: 6px 14px; min-height: 48px; flex: 1; min-width: 180px;
+    }
+    .rupee-symbol { font-size: 20px; font-weight: 700; color: var(--brand); margin-right: 6px; }
+    .rupee-input {
+      border: none; background: transparent; font-size: 22px; font-weight: 700;
+      color: var(--ink); width: 100%; outline: none; font-variant-numeric: tabular-nums;
+    }
+    input[type="range"] { width: 100%; accent-color: var(--brand); height: 8px; cursor: pointer; margin: 8px 0 14px; }
+
+    .text-input, .select-input, .textarea-input {
+      width: 100%; min-height: 44px; padding: 10px 14px; border: 1.5px solid var(--border);
+      border-radius: var(--radius-md); font-size: 15px; font-family: inherit;
+      background: var(--surface); color: var(--ink); outline: none;
+    }
+    .textarea-input { min-height: 120px; font-family: monospace; font-size: 13px; resize: vertical; }
+    .text-input:focus, .select-input:focus, .textarea-input:focus { border-color: var(--brand); }
+    .inline-add { display: flex; gap: 8px; margin-top: 12px; }
+
+    .owned-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 600px) { .owned-grid { grid-template-columns: 1fr; } }
+
+    .owned-item {
+      border: 1.5px solid var(--border); border-radius: var(--radius-md);
+      padding: 12px; cursor: pointer; display: flex; align-items: center; gap: 10px; min-height: 52px;
+    }
+    .owned-item.active { background: var(--gold-soft); border-color: var(--gold); }
+    .owned-check {
+      width: 22px; height: 22px; border-radius: 6px; border: 2px solid var(--border);
+      display: grid; place-items: center; font-size: 13px; font-weight: 700; background: #fff; flex-shrink: 0;
+    }
+    .owned-item.active .owned-check { background: var(--gold); border-color: var(--gold); color: #fff; }
+
+    /* Looks Screen */
+    .brief-bar {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+      padding: 14px 18px; margin-bottom: 18px; display: flex; align-items: center;
+      justify-content: space-between; gap: 14px; flex-wrap: wrap;
+    }
+    .brief-pills { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .brief-pill { background: var(--surface-alt); padding: 6px 12px; border-radius: var(--radius-pill); font-size: 13px; font-weight: 600; }
+
+    .context-banner {
+      background: var(--gold-soft); border: 1px solid #e5cf9e; color: #6f4e14;
+      border-radius: var(--radius-md); padding: 12px 16px; margin-bottom: 16px;
+      font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+
+    .diagnostic-card {
+      background: var(--danger-soft); border: 1.5px solid #e8b3b3; color: var(--danger);
+      border-radius: var(--radius-lg); padding: 22px 24px; margin-bottom: 18px;
+    }
+    .diagnostic-card h3 { margin: 0 0 8px; font-family: var(--font-serif); font-size: 21px; }
+    .diagnostic-card p { margin: 0 0 12px; font-size: 15px; color: #5b1b1b; }
+
+    .looks-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; align-items: stretch; }
+    @media (max-width: 1020px) { .looks-grid { grid-template-columns: 1fr; } }
+
+    .look-card {
+      background: var(--surface); border: 1.5px solid var(--border); border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md); display: flex; flex-direction: column; overflow: hidden;
+    }
+    .look-card.loved { border-color: var(--emerald); }
+
+    .look-header {
+      padding: 16px 18px 12px; border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, #fff 0%, #fcf9f5 100%);
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+    }
+
+    .look-kicker { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; font-weight: 700; color: var(--gold); }
+    .look-title { font-family: var(--font-serif); font-size: 20px; margin: 0; }
+    .look-subtitle { font-size: 13px; color: var(--ink-muted); margin-top: 2px; }
+
+    .skipped-banner {
+      margin: 12px 16px 0; padding: 8px 12px; border-radius: 10px;
+      background: var(--gold-soft); border: 1px dashed var(--gold);
+      color: #6d4f16; font-size: 12.5px; font-weight: 600;
+    }
+
+    .look-items { padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; flex: 1; }
+
+    .look-item-row {
+      display: grid; grid-template-columns: 68px 1fr; gap: 12px; align-items: center;
+      padding: 8px; border-radius: var(--radius-md); background: #fdfbf8; border: 1px solid #efe7dc;
+    }
+
+    .item-thumb {
+      width: 68px; height: 68px; border-radius: 10px; overflow: hidden;
+      background: #f5eee6; display: grid; place-items: center; border: 1px solid rgba(0,0,0,0.06);
+    }
+    .item-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .item-meta { min-width: 0; }
+    .item-cat { font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--ink-muted); display: flex; justify-content: space-between; }
+    .item-name { font-weight: 700; font-size: 14px; margin: 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .item-bottom { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+    .item-rack { color: var(--ink-muted); font-size: 12px; }
+    .item-price { font-weight: 700; color: var(--brand); font-variant-numeric: tabular-nums; }
+
+    .look-footer { padding: 14px 16px 16px; border-top: 1px solid var(--border); background: #fcfaf7; }
+    .look-total-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+    .look-total-label { font-size: 13px; color: var(--ink-muted); font-weight: 600; }
+    .look-total-amount { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .budget-tag { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: var(--radius-pill); background: var(--emerald-soft); color: var(--emerald); }
+
+    .reaction-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .reaction-bar .btn-love { grid-column: span 2; }
+    .btn-reaction { min-height: 44px; font-size: 13.5px; padding: 9px 10px; border-radius: 10px; }
+
+    .session-reactions {
+      margin-top: 20px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 16px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+    }
+
+    /* Catalog & Ops */
+    .catalog-toolbar { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 18px; }
+    .catalog-search { flex: 1; min-width: 220px; }
+    .catalog-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
+    .catalog-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+      padding: 14px; display: flex; flex-direction: column; gap: 10px; box-shadow: var(--shadow-sm);
+    }
+    .catalog-card.unavailable { opacity: 0.7; background: #f8f5f2; }
+    .catalog-card-top { display: flex; gap: 12px; align-items: center; }
+    .stock-checked-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      background: var(--surface-alt); padding: 7px 10px; border-radius: 8px; font-size: 12px;
+    }
+    .catalog-actions { display: flex; gap: 8px; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border); }
+
+    .ops-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    @media (max-width: 900px) { .ops-grid { grid-template-columns: 1fr; } }
+
+    .list-row {
+      padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md);
+      background: #fdfbf8; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      margin-bottom: 8px; font-size: 14px; flex-wrap: wrap;
+    }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(25, 15, 18, 0.5); backdrop-filter: blur(3px);
+      z-index: 60; display: none; align-items: center; justify-content: center; padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface); border-radius: var(--radius-lg); max-width: 620px;
+      width: 100%; max-height: 90vh; overflow-y: auto; padding: 24px; box-shadow: 0 20px 50px rgba(0,0,0,0.22);
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .modal-title { font-family: var(--font-serif); font-size: 22px; margin: 0; }
+    .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+    @media (max-width: 540px) { .form-row-2 { grid-template-columns: 1fr; } }
+
+    .csv-preview-box {
+      max-height: 180px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-md);
+      padding: 10px; background: #fdfbf8; font-size: 12.5px; margin-top: 10px;
+    }
+
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: var(--ink); color: #fff; padding: 12px 20px; border-radius: var(--radius-pill);
+      font-weight: 600; font-size: 14px; opacity: 0; pointer-events: none; transition: all 0.25s ease; z-index: 80;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== AUTHENTICATION GATE ==================== -->
+  <div id="auth-gate" class="auth-gate">
+    <div class="auth-card">
+      <div class="auth-logo">S</div>
+      <h1 class="brand-title" style="font-size: 28px; margin-bottom: 6px;">SENSEL</h1>
+      <p style="margin: 0; color: var(--ink-muted); font-size: 15px;">In-Store Bridal &amp; Festive Styling Companion</p>
+
+      <div id="auth-status-box" style="margin-top: 18px;">
+        <button class="google-btn" id="btn-google-signin" onclick="signInWithGoogle()">
+          <svg width="20" height="20" viewBox="0 0 24 24"><path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.8-5.5 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.9 1.5l2.7-2.6C16.9 3.2 14.7 2.2 12 2.2 6.6 2.2 2.2 6.6 2.2 12s4.4 9.8 9.8 9.8c5.7 0 9.4-4 9.4-9.6 0-.6-.1-1.1-.2-1.6H12z"/></svg>
+          Sign in with Google
+        </button>
+        <p style="font-size: 12.5px; color: var(--ink-muted); margin-top: 12px;">Invite-only store access. Only pre-invited Google emails can enter.</p>
+      </div>
+
+      <div id="auth-denied-box" style="display:none; margin-top: 18px;">
+        <div style="background: var(--danger-soft); color: var(--danger); padding: 14px; border-radius: var(--radius-md); font-size: 14px; text-align: left;">
+          <strong>Access Restricted — Invite Required</strong>
+          <div id="auth-denied-email" style="margin-top: 6px;"></div>
+          <div style="margin-top: 6px;">Ask your Store Owner or Admin to add your email to your store’s invited list.</div>
+        </div>
+        <button class="btn btn-outline" style="width: 100%; margin-top: 12px;" onclick="signOutUser()">Sign Out &amp; Try Another Account</button>
+      </div>
+
+      <div id="firebase-config-warning" class="config-warning" style="display:none;">
+        <strong>Firebase Setup Required:</strong> Replace the placeholder values in <code>FIREBASE_CONFIG</code> inside this file with your Firebase project credentials before signing in.
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN APP SHELL ==================== -->
+  <div id="app-shell" style="display:none;">
+    <header class="topbar">
+      <div class="brand-lockup">
+        <div class="brand-mark">S</div>
+        <div>
+          <h1 class="brand-title">SENSEL</h1>
+          <div class="brand-sub" id="store-header-name">Loading Store...</div>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Primary screens">
+        <button class="nav-tab active" data-screen="request" onclick="switchScreen('request')">1. Client Request</button>
+        <button class="nav-tab" data-screen="looks" onclick="switchScreen('looks')">2. Curated Looks</button>
+        <button class="nav-tab" data-screen="catalog" onclick="switchScreen('catalog')">3. Catalog</button>
+        <button class="nav-tab" data-screen="ops" onclick="switchScreen('ops')">4. Store &amp; Billing</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="btn btn-outline" onclick="openShortlistModal()">♥ Loved <span class="badge" id="loved-count">0</span></button>
+        <div class="user-pill">
+          <span id="user-display-name">Staff</span>
+          <span class="role-tag" id="user-role-badge">STAFF</span>
+        </div>
+        <button class="btn btn-soft" onclick="signOutUser()">Sign Out</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- ==================== SCREEN 1: CLIENT REQUEST FORM ==================== -->
+      <section id="screen-request" class="screen active">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">New Client Styling Brief</h2>
+            <p class="section-sub">Every session is saved. Looks are built with fixed rules using only available products within budget.</p>
+          </div>
+          <button class="btn btn-soft" onclick="resetRequestForm()">New Client / Clear Brief</button>
+        </div>
+
+        <div class="form-grid">
+          <div>
+            <div class="card">
+              <div class="field-label"><span>Occasion</span><span class="field-hint">Required match</span></div>
+              <div class="chip-group" id="occasion-chips"></div>
+            </div>
+
+            <div class="card">
+              <div class="field-label"><span>Total Budget (INR)</span><span class="field-hint">Strict ceiling (never exceeded)</span></div>
+              <div class="budget-display-row">
+                <div class="rupee-input-wrap">
+                  <span class="rupee-symbol">₹</span>
+                  <input type="number" id="budget-input" class="rupee-input" min="5000" max="1000000" step="5000" value="125000" />
+                </div>
+                <div class="chip-group" id="budget-presets"></div>
+              </div>
+              <input type="range" id="budget-slider" min="15000" max="350000" step="5000" value="125000" />
+            </div>
+
+            <div class="card">
+              <div class="field-label"><span>Style Words</span><span class="field-hint">Must match selected styles</span></div>
+              <div class="chip-group" id="style-chips"></div>
+              <div class="inline-add">
+                <input type="text" id="custom-style-input" class="text-input" placeholder="Add custom style word..." />
+                <button class="btn btn-outline" onclick="addCustomStyle()">+ Add</button>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="card">
+              <div class="field-label"><span>Colours to Use</span><span class="field-hint">Preferred shades</span></div>
+              <div class="chip-group" id="use-color-chips"></div>
+
+              <div class="field-label" style="margin-top: 20px;"><span>Colours to Avoid</span><span class="field-hint">Strictly excluded</span></div>
+              <div class="chip-group" id="avoid-color-chips"></div>
+            </div>
+
+            <div class="card">
+              <div class="field-label"><span>Items Shopper Already Owns</span><span class="field-hint">Categories skipped completely</span></div>
+              <div class="owned-grid" id="owned-grid"></div>
+              <div style="margin-top: 12px;">
+                <input type="text" id="owned-note-input" class="text-input" placeholder="Optional stylist note about shopper's owned piece(s)" />
+              </div>
+            </div>
+
+            <div style="margin-top: 18px;">
+              <button class="btn btn-primary" style="width: 100%; min-height: 54px; font-size: 17px;" onclick="submitRequest()">
+                Build Up to 3 Complete Looks →
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SCREEN 2 & 3: LOOKS + REACTIONS + OUTCOME ==================== -->
+      <section id="screen-looks" class="screen">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">Curated Complete Looks</h2>
+            <p class="section-sub">Session saved automatically. Record final outcome (bought or not, bill amount &amp; reason) when done.</p>
+          </div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button class="btn btn-gold" onclick="openOutcomeModal()">Record Bought / Not Bought</button>
+            <button class="btn btn-outline" onclick="switchScreen('request')">← Edit Brief</button>
+          </div>
+        </div>
+
+        <div class="brief-bar" id="brief-summary-bar"></div>
+        <div id="looks-context-banner" class="context-banner" style="display:none;"></div>
+        <div id="looks-diagnostic-box"></div>
+        <div class="looks-grid" id="looks-grid"></div>
+
+        <div class="session-reactions" id="session-reactions-bar">
+          <div>
+            <strong>Session Actions</strong>
+            <div style="font-size: 13px; color: var(--ink-muted);">"Show more" strictly excludes items already shown in this session.</div>
+          </div>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button class="btn btn-outline" onclick="handleShowMore(null)">↻ Show more (exclude shown)</button>
+            <button class="btn btn-danger-soft" onclick="openNotWhatIMeantModal(null)">✕ Not what I meant</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== SCREEN 4: CATALOG MANAGEMENT + CSV IMPORT ==================== -->
+      <section id="screen-catalog" class="screen">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">Store Catalog Management</h2>
+            <p class="section-sub">Tracks availability and the date each item's stock was last checked.</p>
+          </div>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <button class="btn btn-soft" onclick="seedSampleProductsToFirestore()">Seed Sample Products</button>
+            <button class="btn btn-outline" onclick="openCsvModal()">⬆ Import CSV</button>
+            <button class="btn btn-primary" onclick="openCatalogModal()">+ Add New Item</button>
+          </div>
+        </div>
+
+        <div class="catalog-toolbar">
+          <input type="text" id="catalog-search" class="text-input catalog-search" placeholder="Search by name, SKU, rack, style, or colour..." oninput="renderCatalog()" />
+          <div class="chip-group" id="catalog-filter-chips"></div>
+        </div>
+
+        <div class="catalog-grid" id="catalog-grid"></div>
+      </section>
+
+      <!-- ==================== STORE OPERATIONS, SESSIONS, OUTCOMES & BILLING ==================== -->
+      <section id="screen-ops" class="screen">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">Store Operations, Sessions &amp; Billing</h2>
+            <p class="section-sub">All saved styling sessions, bought/not-bought outcomes, invoices, and team access.</p>
+          </div>
+        </div>
+
+        <div class="ops-grid">
+          <div class="card">
+            <div class="field-label"><span>Saved Styling Sessions &amp; Outcomes</span><span class="field-hint">sessions</span></div>
+            <div id="sessions-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="field-label"><span>Sales &amp; Invoices</span><span class="field-hint">sales &amp; invoices</span></div>
+            <div id="sales-list"></div>
+            <div style="font-size:12px; font-weight:700; color:var(--ink-muted); margin:12px 0 6px;">Invoices</div>
+            <div id="invoices-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="field-label"><span>Store Team &amp; Invites</span><span class="field-hint">stores &amp; users</span></div>
+            <div id="team-list"></div>
+            <div id="invite-box" style="display:none; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);">
+              <div style="font-size: 13px; font-weight: 700; margin-bottom: 8px;">Invite Staff / Co-Owner Email</div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <input type="email" id="invite-email-input" class="text-input" style="flex:1; min-width:180px;" placeholder="stylist@store.com" />
+                <select id="invite-role-select" class="select-input" style="width: 120px;">
+                  <option value="staff">Staff</option>
+                  <option value="owner">Owner</option>
+                </select>
+                <button class="btn btn-primary" onclick="inviteEmailToStore()">Invite</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="field-label"><span>Subscription &amp; Payments</span><span class="field-hint">Server / Admin write-only</span></div>
+            <div id="subscription-list"></div>
+            <div style="font-size:12px; font-weight:700; color:var(--ink-muted); margin:12px 0 6px;">Recent Payments</div>
+            <div id="payment-list"></div>
+            <div id="admin-billing-box" style="display:none; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);">
+              <div style="font-size: 13px; font-weight: 700; margin-bottom: 8px; color: var(--brand);">Admin Only: Record Subscription / Payment</div>
+              <div class="form-row-2">
+                <input type="text" id="admin-plan-input" class="text-input" value="Atelier Pro" />
+                <input type="number" id="admin-amount-input" class="text-input" value="9999" />
+              </div>
+              <button class="btn btn-gold" onclick="adminRecordSubscriptionAndPayment()">Write Subscription &amp; Payment</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== MODAL: NOT WHAT I MEANT (PRICE, COLOUR, STYLE) ==================== -->
+  <div class="modal-backdrop" id="feedback-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 class="modal-title">Not What I Meant — What Was Wrong?</h3>
+        <button class="btn btn-soft" onclick="closeModal('feedback-modal')">✕</button>
+      </div>
+      <p style="margin-top:0; color: var(--ink-muted); font-size: 14px;">
+        Select what was wrong (Price, Colour, or Style). SENSEL will change the rules and exclude those items so the next result is different:
+      </p>
+      <div class="chip-group" id="feedback-reason-chips" style="margin-bottom: 14px;"></div>
+
+      <label class="field-label" style="margin-top: 10px;">Optional Note (Saved to Session)</label>
+      <input type="text" id="feedback-note" class="text-input" placeholder="e.g., Wants softer pastel, under ₹90,000..." />
+
+      <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px;">
+        <button class="btn btn-soft" onclick="closeModal('feedback-modal')">Cancel</button>
+        <button class="btn btn-primary" onclick="applyFeedbackAndRegenerate()">Apply &amp; Change Result</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: RECORD BOUGHT / NOT BOUGHT OUTCOME ==================== -->
+  <div class="modal-backdrop" id="outcome-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 class="modal-title">Record Session Outcome</h3>
+        <button class="btn btn-soft" onclick="closeModal('outcome-modal')">✕</button>
+      </div>
+
+      <input type="hidden" id="outcome-session-id" />
+
+      <div class="field-label">Did the shopper buy?</div>
+      <div class="chip-group" style="margin-bottom: 16px;">
+        <button type="button" id="btn-outcome-bought" class="chip selected" onclick="setOutcomeChoice('bought')">✓ Bought</button>
+        <button type="button" id="btn-outcome-not-bought" class="chip" onclick="setOutcomeChoice('not_bought')">✕ Did Not Buy</button>
+      </div>
+
+      <div class="form-row-2">
+        <div>
+          <label class="field-label">Bill Amount (₹)</label>
+          <input type="number" id="outcome-bill-input" class="text-input" min="0" step="500" placeholder="e.g., 115000" />
+        </div>
+        <div>
+          <label class="field-label">Shopper Name (Optional)</label>
+          <input type="text" id="outcome-customer-input" class="text-input" placeholder="Walk-in Client" />
+        </div>
+      </div>
+
+      <div class="field-label" style="margin-top: 8px;">Reason</div>
+      <div class="chip-group" id="outcome-reason-chips" style="margin-bottom: 10px;"></div>
+      <input type="text" id="outcome-reason-input" class="text-input" placeholder="Enter or refine reason (required)..." />
+
+      <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px;">
+        <button class="btn btn-soft" onclick="closeModal('outcome-modal')">Cancel</button>
+        <button class="btn btn-primary" onclick="saveSessionOutcome()">Save Outcome to Session</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CSV CATALOG IMPORT ==================== -->
+  <div class="modal-backdrop" id="csv-modal">
+    <div class="modal" style="max-width: 720px;">
+      <div class="modal-head">
+        <h3 class="modal-title">Import Store Catalog via CSV</h3>
+        <button class="btn btn-soft" onclick="closeModal('csv-modal')">✕</button>
+      </div>
+      <p style="margin-top:0; color: var(--ink-muted); font-size: 13.5px;">
+        Columns: <code>sku,name,category,subtype,price,color,rack,occasions,styles,available,stockCheckedAt</code>.
+        Separate multiple occasions/styles with <code>;</code> (e.g., <code>Wedding / Pheras;Reception</code>). Existing matching SKUs are updated; new SKUs are created.
+      </p>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+        <button class="btn btn-outline" onclick="downloadCsvTemplate()">⬇ Download CSV Template</button>
+        <input type="file" id="csv-file-input" accept=".csv,text/csv" class="text-input" style="flex:1; padding-top:8px;" onchange="handleCsvFileSelect(event)" />
+      </div>
+
+      <label class="field-label">Or Paste CSV Rows</label>
+      <textarea id="csv-paste-input" class="textarea-input" placeholder="sku,name,category,subtype,price,color,rack,occasions,styles,available,stockCheckedAt&#10;O-201,Meera Crimson Lehenga,outfit,Lehenga,95000,Sindoor Red,Bridal A-03,Wedding / Pheras;Reception,Regal Heritage;Heirloom Zardozi,true,2026-12-28" oninput="previewCsvText()"></textarea>
+
+      <div id="csv-preview-box" class="csv-preview-box" style="display:none;"></div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px;">
+        <button class="btn btn-soft" onclick="closeModal('csv-modal')">Cancel</button>
+        <button class="btn btn-primary" id="btn-csv-import" onclick="importCsvRows()" disabled>Import Valid Rows</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ADD / EDIT CATALOG ITEM ==================== -->
+  <div class="modal-backdrop" id="catalog-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 class="modal-title" id="catalog-modal-title">Add Catalog Item</h3>
+        <button class="btn btn-soft" onclick="closeModal('catalog-modal')">✕</button>
+      </div>
+      <input type="hidden" id="cat-edit-id" />
+      <div class="form-row-2">
+        <div><label class="field-label">Item Name</label><input type="text" id="cat-name" class="text-input" /></div>
+        <div>
+          <label class="field-label">Category</label>
+          <select id="cat-category" class="select-input">
+            <option value="outfit">Outfit</option>
+            <option value="jewellery">Jewellery</option>
+            <option value="footwear">Footwear</option>
+            <option value="bag">Bag</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row-2">
+        <div><label class="field-label">Price (₹)</label><input type="number" id="cat-price" class="text-input" min="500" step="500" /></div>
+        <div><label class="field-label">Primary Colour</label><select id="cat-color" class="select-input"></select></div>
+      </div>
+      <div class="form-row-2">
+        <div><label class="field-label">SKU / Rack</label><input type="text" id="cat-rack" class="text-input" placeholder="e.g., Bridal Bay A-01" /></div>
+        <div><label class="field-label">Subtype</label><input type="text" id="cat-subtype" class="text-input" placeholder="Lehenga, Saree, Choker, Jutti..." /></div>
+      </div>
+      <div class="form-row-2">
+        <div><label class="field-label">SKU Code</label><input type="text" id="cat-sku" class="text-input" placeholder="e.g., O-101" /></div>
+        <div><label class="field-label">Stock Last Checked Date</label><input type="date" id="cat-checked-date" class="text-input" /></div>
+      </div>
+      <div style="margin-bottom: 12px;">
+        <label class="field-label">Occasions (comma-separated)</label>
+        <input type="text" id="cat-occasions" class="text-input" />
+      </div>
+      <div style="margin-bottom: 12px;">
+        <label class="field-label">Style Words (comma-separated)</label>
+        <input type="text" id="cat-styles" class="text-input" />
+      </div>
+      <div style="margin-bottom: 16px;">
+        <label class="field-label">Optional Photo Upload</label>
+        <input type="file" id="cat-photo-file" accept="image/*" class="text-input" style="padding-top: 8px;" />
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 10px;">
+        <button class="btn btn-soft" onclick="closeModal('catalog-modal')">Cancel</button>
+        <button class="btn btn-primary" onclick="saveCatalogItem()">Save to Firestore</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: LOVED SHORTLIST ==================== -->
+  <div class="modal-backdrop" id="shortlist-modal">
+    <div class="modal" style="max-width: 720px;">
+      <div class="modal-head">
+        <h3 class="modal-title">Shopper’s Loved Looks</h3>
+        <button class="btn btn-soft" onclick="closeModal('shortlist-modal')">✕</button>
+      </div>
+      <div id="shortlist-body"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- ==================== FIREBASE + RULES + SESSION + CSV SCRIPT ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+    import {
+      getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+    import {
+      getFirestore, collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, query, where, serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+
+    const FIREBASE_CONFIG = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT_ID.firebasestorage.app",
+      messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    if (FIREBASE_CONFIG.apiKey === "YOUR_API_KEY") {
+      document.getElementById("firebase-config-warning").style.display = "block";
+    }
+
+    const app = initializeApp(FIREBASE_CONFIG);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const googleProvider = new GoogleAuthProvider();
+    googleProvider.setCustomParameters({ prompt: "select_account" });
+
+    const todayISODate = () => new Date().toISOString().slice(0, 10);
+
+    const OCCASIONS = ["Mehendi", "Haldi", "Sangeet", "Wedding / Pheras", "Reception", "Cocktail", "Festive / Puja"];
+    const STYLE_WORDS = ["Regal Heritage", "Minimalist Modern", "Boho Festive", "Dance-Friendly", "Heirloom Zardozi", "Pastel Romantic", "Shimmer & Sequin", "Handloom Silk"];
+    const COLOR_PALETTE = [
+      { name: "Sindoor Red", hex: "#9E1B24" },
+      { name: "Rani Pink", hex: "#C81D63" },
+      { name: "Marigold Yellow", hex: "#E69F16" },
+      { name: "Emerald Green", hex: "#145A42" },
+      { name: "Ivory & Gold", hex: "#EDE3CE" },
+      { name: "Blush Pastel", hex: "#E7B9BD" },
+      { name: "Midnight Blue", hex: "#1C294A" },
+      { name: "Sage Mint", hex: "#8FA893" },
+      { name: "Wine Plum", hex: "#541A33" },
+      { name: "Champagne Gold", hex: "#C8A96A" },
+      { name: "Coral Peach", hex: "#DF7861" },
+      { name: "Black Onyx", hex: "#232023" }
+    ];
+    const NEUTRAL_METALLICS = ["Ivory & Gold", "Champagne Gold"];
+    const CATEGORIES = [
+      { key: "outfit", label: "Outfit" },
+      { key: "jewellery", label: "Jewellery" },
+      { key: "footwear", label: "Footwear" },
+      { key: "bag", label: "Bag" }
+    ];
+
+    const FEEDBACK_OPTIONS = [
+      { key: "price", label: "Price — Too expensive" },
+      { key: "colour", label: "Colour — Wrong colour(s)" },
+      { key: "style", label: "Style — Wrong style vibe" }
+    ];
+
+    const OUTCOME_REASONS = {
+      bought: ["Loved the complete look", "Family approved", "Customised / altered in-store", "Great value within budget"],
+      not_bought: ["Over preferred price", "Colour or style didn't click", "Needs family consultation", "Size / availability issue", "Just browsing"]
+    };
+
+    const SAMPLE_PRODUCTS = [
+      // OUTFITS
+      { sku: "O-101", category: "outfit", subtype: "Lehenga", name: "Aanya Sindoor Zardozi Lehenga", price: 118000, color: "Sindoor Red", rack: "Bridal Bay A-01", occasions: ["Wedding / Pheras", "Reception"], styles: ["Regal Heritage", "Heirloom Zardozi"], available: true, stockCheckedAt: "2026-12-28" },
+      { sku: "O-111", category: "outfit", subtype: "Lehenga", name: "Meher Sindoor Raw-Silk Bridal Lehenga", price: 84000, color: "Sindoor Red", rack: "Bridal Bay A-02", occasions: ["Wedding / Pheras", "Reception", "Festive / Puja"], styles: ["Regal Heritage", "Heirloom Zardozi"], available: true, stockCheckedAt: "2026-12-28" },
+      { sku: "O-112", category: "outfit", subtype: "Anarkali", name: "Noor Ivory Zardozi Bridal Anarkali", price: 74000, color: "Ivory & Gold", rack: "Bridal Bay A-04", occasions: ["Wedding / Pheras", "Reception", "Festive / Puja"], styles: ["Regal Heritage", "Heirloom Zardozi", "Pastel Romantic"], available: true, stockCheckedAt: "2026-12-27" },
+      { sku: "O-104", category: "outfit", subtype: "Saree", name: "Kanjeevaram Tissue Ivory Saree", price: 62000, color: "Ivory & Gold", rack: "Silk Vault D-02", occasions: ["Wedding / Pheras", "Festive / Puja", "Reception"], styles: ["Handloom Silk", "Regal Heritage", "Minimalist Modern"], available: true, stockCheckedAt: "2026-12-28" },
+      { sku: "O-115", category: "outfit", subtype: "Saree", name: "Vaidehi Sindoor Banarasi Bridal Saree", price: 56000, color: "Sindoor Red", rack: "Silk Vault D-05", occasions: ["Wedding / Pheras", "Festive / Puja", "Reception"], styles: ["Handloom Silk", "Regal Heritage"], available: true, stockCheckedAt: "2026-12-26" },
+      { sku: "O-116", category: "outfit", subtype: "Lehenga", name: "Aarzoo Ivory & Gota Heritage Lehenga", price: 94000, color: "Ivory & Gold", rack: "Bridal Bay A-08", occasions: ["Wedding / Pheras", "Sangeet", "Reception"], styles: ["Regal Heritage", "Heirloom Zardozi"], available: true, stockCheckedAt: "2026-12-28" },
+      { sku: "O-102", category: "outfit", subtype: "Lehenga", name: "Zoya Blush Chikankari & Pearl Lehenga", price: 88000, color: "Blush Pastel", rack: "Pastel Alcove B-04", occasions: ["Wedding / Pheras", "Sangeet", "Reception"], styles: ["Pastel Romantic", "Minimalist Modern"], available: true, stockCheckedAt: "2026-12-25" },
+      { sku: "O-103", category: "outfit", subtype: "Sharara", name: "Meher Emerald Gota-Patti Sharara", price: 38000, color: "Emerald Green", rack: "Festive Wall C-08", occasions: ["Mehendi", "Sangeet", "Festive / Puja"], styles: ["Boho Festive", "Dance-Friendly"], available: true, stockCheckedAt: "2026-12-28" },
+      { sku: "O-105", category: "outfit", subtype: "Cape Set", name: "Tara Midnight Sequin Drape Gown", price: 54000, color: "Midnight Blue", rack: "Cocktail Row E-03", occasions: ["Cocktail", "Sangeet", "Reception"], styles: ["Minimalist Modern", "Shimmer & Sequin", "Dance-Friendly"], available: true, stockCheckedAt: "2026-12-27" },
+      { sku: "O-106", category: "outfit", subtype: "Anarkali", name: "Suraj Marigold Mirrorwork Anarkali", price: 26500, color: "Marigold Yellow", rack: "Haldi Edit F-01", occasions: ["Haldi", "Mehendi", "Festive / Puja"], styles: ["Boho Festive", "Dance-Friendly"], available: true, stockCheckedAt: "2026-12-28" },
+      { sku: "O-107", category: "outfit", subtype: "Lehenga", name: "Noor Wine Velvet Heritage Lehenga", price: 145000, color: "Wine Plum", rack: "Bridal Bay A-06", occasions: ["Wedding / Pheras", "Reception", "Sangeet"], styles: ["Regal Heritage", "Heirloom Zardozi"], available: true, stockCheckedAt: "2026-12-24" },
+      { sku: "O-108", category: "outfit", subtype: "Saree", name: "Ruhani Champagne Pre-Draped Saree", price: 44000, color: "Champagne Gold", rack: "Cocktail Row E-07", occasions: ["Cocktail", "Reception", "Sangeet"], styles: ["Shimmer & Sequin", "Minimalist Modern"], available: true, stockCheckedAt: "2026-12-28" },
+      { sku: "O-109", category: "outfit", subtype: "Kurta Set", name: "Ira Sage Organza Gharara Set", price: 22000, color: "Sage Mint", rack: "Festive Wall C-11", occasions: ["Mehendi", "Haldi", "Festive / Puja"], styles: ["Pastel Romantic", "Boho Festive", "Dance-Friendly"], available: true, stockCheckedAt: "2026-12-28" },
+      { sku: "O-110", category: "outfit", subtype: "Lehenga", name: "Kavya Rani Banarasi Brocade Lehenga", price: 76000, color: "Rani Pink", rack: "Silk Vault D-09", occasions: ["Sangeet", "Wedding / Pheras", "Mehendi"], styles: ["Handloom Silk", "Regal Heritage"], available: true, stockCheckedAt: "2026-12-27" },
+      { sku: "O-113", category: "outfit", subtype: "Indo-Western", name: "Nyx Onyx & Gold Embroidered Jacket Set", price: 49500, color: "Black Onyx", rack: "Cocktail Row E-10", occasions: ["Cocktail", "Sangeet", "Reception"], styles: ["Minimalist Modern", "Shimmer & Sequin"], available: true, stockCheckedAt: "2026-12-28" },
+
+      // JEWELLERY (6+ Bridal/Festive options so Show More works across rounds)
+      { sku: "J-201", category: "jewellery", subtype: "Choker Set", name: "Rajwada Polki & Meenakari Choker Set", price: 28000, color: "Ivory & Gold", rack: "Jewellery Vault J-01", occasions: ["Wedding / Pheras", "Reception", "Sangeet"], styles: ["Regal Heritage", "Heirloom Zardozi"], available: true, stockCheckedAt: "2026-12-28" },
+      { sku: "J-206", category: "jewellery", subtype: "Temple Set", name: "Kaveri Antique Temple Gold Kemp Necklace", price: 14800, color: "Sindoor Red", rack: "Jewellery Vault J-06", occasions: ["Wedding / Pheras", "Festive / Puja", "Reception"], styles: ["Handloom Silk", "Regal Heritage", "Heirloom Zardozi"], available: true, stockCheckedAt: "2026-12-28" },
+      { sku: "J-209", category: "jewellery", subtype: "Chandbali Set", name: "Noorani Ivory Kundan Chaandbali Set", price: 11500, color: "Ivory & Gold", rack: "Jewellery Vault J-02", occasions: ["Wedding / Pheras", "Sangeet", "Festive / Puja", "Reception"], styles: ["Regal Heritage", "Heirloom Zardozi", "Pastel Romantic"], available: true, stockCheckedAt: "2026-12-27" },
+      { sku: "J-210", category: "jewellery", subtype: "Rani Haar", name: "Maharani Pearl & Ruby Jadau Haar", price: 24500, color: "Sindoor Red", rack: "Jewellery Vault J-03", occasions: ["Wedding / Pheras", "Reception"], styles: ["Regal Heritage", "Heirloom Zardozi"], available: true, stockCheckedAt: "2026-12-28" },
+      { sku: "J-211", category: "jewellery", subtype: "Choker Set", name: "Deccan Gold & Ivory Kundan Collar", price: 17500, color: "Ivory & Gold", rack: "Jewellery Vault J-05", occasions: ["Wedding / Pheras", "Festive / Puja", "Reception"], styles: ["Regal Heritage", "Handloom Silk"], available: true, stockCheckedAt: "2026-12-26" },
+      { sku: "J-212", category: "jewellery", subtype: "Passa & Jhumka", name: "Zardozi Crimson Meena Jhumka Set", price: 9800, color: "Sindoor Red", rack: "Jewellery Counter J-07", occasions: ["Wedding / Pheras", "Sangeet", "Festive / Puja"], styles: ["Regal Heritage", "Heirloom Zardozi"], available: true, stockCheckedAt: "2026-12-28" },
+      { sku: "J-202", category: "jewellery", subtype: "Necklace", name: "Nizam Emerald Drop Kundan Haar", price: 22500, color: "Emerald Green", rack: "Jewellery Vault J-04", occasions: ["Wedding / Pheras", "Mehendi", "Festive / Puja"], styles: ["Regal Heritage", "Handloom Silk", "Boho Festive"], available: true, stockCheckedAt: "2026-12-28" },
+      { sku: "J-203", category: "jewellery", subtype: "Chandbali", name: "Maya Pastel Pearl Chandbalis", price: 9500, color: "Blush Pastel", rack: "Jewellery Counter J-08", occasions: ["Mehendi", "Haldi", "Sangeet", "Festive / Puja", "Wedding / Pheras"], styles: ["Pastel Romantic", "Boho Festive", "Minimalist Modern"], available: true, stockCheckedAt: "2026-12-27" },
+      { sku: "J-204", category: "jewellery", subtype: "Choker Set", name: "Sienna Champagne Zircon Set", price: 16500, color: "Champagne Gold", rack: "Jewellery Counter J-11", occasions: ["Cocktail", "Reception", "Sangeet"], styles: ["Minimalist Modern", "Shimmer & Sequin", "Dance-Friendly"], available: true, stockCheckedAt: "2026-12-28" },
+      { sku: "J-205", category: "jewellery", subtype: "Jhumkas", name: "Phoolkari Marigold Floral Drops", price: 4200, color: "Marigold Yellow", rack: "Haldi Tray J-14", occasions: ["Haldi", "Mehendi", "Festive / Puja"], styles: ["Boho Festive", "Dance-Friendly", "Handloom Silk"], available: true, stockCheckedAt: "2026-12-28" },
+
+      // FOOTWEAR (6+ Bridal/Festive options)
+      { sku: "F-301", category: "footwear", subtype: "Jutti", name: "Zari Crimson Silk Bridal Jutti", price: 4800, color: "Sindoor Red", rack: "Footwear Wall F-02", occasions: ["Wedding / Pheras", "Festive / Puja", "Sangeet", "Reception"], styles: ["Regal Heritage", "Heirloom Zardozi", "Dance-Friendly"], available: true, stockCheckedAt: "2026-12-28" },
+      { sku: "F-308", category: "footwear", subtype: "Mojari", name: "Royal Ivory Zardozi Bridal Mojaris", price: 4500, color: "Ivory & Gold", rack: "Footwear Wall F-03", occasions: ["Wedding / Pheras", "Reception", "Festive / Puja", "Sangeet"], styles: ["Regal Heritage", "Heirloom Zardozi", "Pastel Romantic"], available: true, stockCheckedAt: "2026-12-28" },
+      { sku: "F-304", category: "footwear", subtype: "Kolhapuri", name: "Sona Gold Kolhapuri Wedges", price: 5400, color: "Ivory & Gold", rack: "Footwear Wall F-09", occasions: ["Haldi", "Mehendi", "Festive / Puja", "Wedding / Pheras"], styles: ["Handloom Silk", "Boho Festive", "Dance-Friendly", "Regal Heritage"], available: true, stockCheckedAt: "2026-12-27" },
+      { sku: "F-309", category: "footwear", subtype: "Wedges", name: "Padma Sindoor Velvet Bridal Wedges", price: 5800, color: "Sindoor Red", rack: "Footwear Wall F-04", occasions: ["Wedding / Pheras", "Reception"], styles: ["Regal Heritage", "Heirloom Zardozi"], available: true, stockCheckedAt: "2026-12-28" },
+      { sku: "F-310", category: "footwear", subtype: "Jutti", name: "Noor Pearl & Dabka Ivory Jutti", price: 4400, color: "Ivory & Gold", rack: "Footwear Wall F-06", occasions: ["Wedding / Pheras", "Sangeet", "Festive / Puja"], styles: ["Regal Heritage", "Handloom Silk", "Minimalist Modern"], available: true, stockCheckedAt: "2026-12-26" },
+      { sku: "F-311", category: "footwear", subtype: "Heels", name: "Begum Crimson Zari Block Heels", price: 6200, color: "Sindoor Red", rack: "Footwear Wall F-08", occasions: ["Wedding / Pheras", "Reception", "Sangeet"], styles: ["Regal Heritage", "Handloom Silk"], available: true, stockCheckedAt: "2026-12-28" },
+      { sku: "F-302", category: "footwear", subtype: "Heels", name: "Aurelia Champagne Block Heels", price: 6200, color: "Champagne Gold", rack: "Footwear Wall F-05", occasions: ["Cocktail", "Reception", "Sangeet", "Wedding / Pheras"], styles: ["Minimalist Modern", "Shimmer & Sequin", "Dance-Friendly"], available: true, stockCheckedAt: "2026-12-28" },
+      { sku: "F-303", category: "footwear", subtype: "Jutti", name: "Gulab Blush Ghungroo Jutti", price: 4200, color: "Blush Pastel", rack: "Footwear Wall F-07", occasions: ["Mehendi", "Haldi", "Sangeet", "Festive / Puja"], styles: ["Pastel Romantic", "Dance-Friendly", "Boho Festive"], available: true, stockCheckedAt: "2026-12-27" },
+      { sku: "F-307", category: "footwear", subtype: "Jutti", name: "Kesar Marigold Mirrorwork Jutti", price: 3600, color: "Marigold Yellow", rack: "Footwear Wall F-14", occasions: ["Haldi", "Mehendi", "Festive / Puja"], styles: ["Boho Festive", "Dance-Friendly", "Handloom Silk"], available: true, stockCheckedAt: "2026-12-28" },
+
+      // BAGS (6+ Bridal/Festive options)
+      { sku: "B-401", category: "bag", subtype: "Potli", name: "Begum Zardozi Maroon Silk Potli", price: 5500, color: "Sindoor Red", rack: "Accessories Rack K-01", occasions: ["Wedding / Pheras", "Festive / Puja", "Reception"], styles: ["Regal Heritage", "Heirloom Zardozi"], available: true, stockCheckedAt: "2026-12-28" },
+      { sku: "B-408", category: "bag", subtype: "Batua", name: "Shahi Sindoor Velvet Batua", price: 4200, color: "Sindoor Red", rack: "Accessories Rack K-02", occasions: ["Wedding / Pheras", "Reception", "Sangeet", "Festive / Puja"], styles: ["Regal Heritage", "Heirloom Zardozi", "Handloom Silk"], available: true, stockCheckedAt: "2026-12-28" },
+      { sku: "B-402", category: "bag", subtype: "Potli", name: "Sitara Ivory Pearl-Tassel Potli", price: 4900, color: "Ivory & Gold", rack: "Accessories Rack K-03", occasions: ["Wedding / Pheras", "Mehendi", "Festive / Puja", "Sangeet", "Reception"], styles: ["Pastel Romantic", "Handloom Silk", "Regal Heritage", "Heirloom Zardozi"], available: true, stockCheckedAt: "2026-12-27" },
+      { sku: "B-409", category: "bag", subtype: "Potli", name: "Aanya Ivory Gota & Kundan Potli", price: 4600, color: "Ivory & Gold", rack: "Accessories Rack K-04", occasions: ["Wedding / Pheras", "Reception", "Festive / Puja"], styles: ["Regal Heritage", "Heirloom Zardozi"], available: true, stockCheckedAt: "2026-12-28" },
+      { sku: "B-410", category: "bag", subtype: "Clutch", name: "Rani-Sindoor Silk Brocade Box Clutch", price: 5200, color: "Sindoor Red", rack: "Accessories Rack K-07", occasions: ["Wedding / Pheras", "Reception", "Sangeet"], styles: ["Regal Heritage", "Handloom Silk"], available: true, stockCheckedAt: "2026-12-26" },
+      { sku: "B-411", category: "bag", subtype: "Batua", name: "Kundan Ivory Tissue Bridal Batua", price: 5900, color: "Ivory & Gold", rack: "Accessories Rack K-10", occasions: ["Wedding / Pheras", "Reception"], styles: ["Regal Heritage", "Minimalist Modern"], available: true, stockCheckedAt: "2026-12-28" },
+      { sku: "B-403", category: "bag", subtype: "Clutch", name: "Luxe Champagne Minaudière", price: 7200, color: "Champagne Gold", rack: "Accessories Rack K-05", occasions: ["Cocktail", "Reception", "Sangeet"], styles: ["Minimalist Modern", "Shimmer & Sequin", "Dance-Friendly"], available: true, stockCheckedAt: "2026-12-28" },
+      { sku: "B-404", category: "bag", subtype: "Potli", name: "Bagh Emerald Mirror Potli", price: 4200, color: "Emerald Green", rack: "Accessories Rack K-06", occasions: ["Mehendi", "Sangeet", "Festive / Puja"], styles: ["Boho Festive", "Dance-Friendly", "Handloom Silk"], available: true, stockCheckedAt: "2026-12-27" },
+      { sku: "B-407", category: "bag", subtype: "Potli", name: "Genda Marigold Gota-Patti Potli", price: 3400, color: "Marigold Yellow", rack: "Accessories Rack K-11", occasions: ["Haldi", "Mehendi", "Festive / Puja"], styles: ["Boho Festive", "Dance-Friendly", "Handloom Silk"], available: true, stockCheckedAt: "2026-12-28" }
+    ];
+
+    /* =========================================================================
+       STATE
+    ========================================================================= */
+    let currentUserProfile = null;
+    let currentStore = null;
+    let catalog = [];
+    let storeTeam = [];
+    let storeSessions = [];
+    let storeSales = [];
+    let storeInvoices = [];
+    let storeSubscriptions = [];
+    let storePayments = [];
+    let activeSessionId = null;
+    let sessionReactionsLog = [];
+
+    let lovedLooks = [];
+    let curationResult = { looks: [], skippedCategories: [], totalValidFound: 0, failureReason: "", partialReason: "" };
+    let catalogFilter = "all";
+    let customStyleOptions = [...STYLE_WORDS];
+    let activeFeedbackTargetLookId = null;
+    let selectedFeedbackReasons = new Set();
+    let outcomeChoice = "bought";
+    let parsedCsvRows = [];
+
+    let requestState = {
+      occasion: "Wedding / Pheras",
+      budget: 125000,
+      styleWords: ["Regal Heritage"],
+      useColors: ["Sindoor Red", "Ivory & Gold"],
+      avoidColors: ["Black Onyx"],
+      owned: { outfit: false, jewellery: false, footwear: false, bag: false },
+      ownedNote: ""
+    };
+
+    let sessionSignals = {
+      excludedShownIds: new Set(),   // Strictly populated by "Show more"
+      excludedFeedbackIds: new Set(),// Strictly populated by "Not what I meant"
+      boostedIds: new Set(),
+      avoidMoreColors: new Set(),
+      avoidStyleTags: new Set(),
+      maxPriceCeiling: null,
+      budgetMultiplier: 1.0
+    };
+
+    /* =========================================================================
+       AUTHENTICATION & STORE BOOTSTRAP
+    ========================================================================= */
+    async function signInWithGoogle() {
+      try { await signInWithPopup(auth, googleProvider); }
+      catch (err) { showToast("Sign-in failed: " + (err.message || err.code)); }
+    }
+
+    async function signOutUser() {
+      await signOut(auth);
+      currentUserProfile = null;
+      currentStore = null;
+      document.getElementById("app-shell").style.display = "none";
+      document.getElementById("auth-gate").style.display = "flex";
+      document.getElementById("auth-denied-box").style.display = "none";
+      document.getElementById("auth-status-box").style.display = "block";
+    }
+
+    onAuthStateChanged(auth, async (firebaseUser) => {
+      if (!firebaseUser) {
+        document.getElementById("app-shell").style.display = "none";
+        document.getElementById("auth-gate").style.display = "flex";
+        return;
+      }
+
+      const email = (firebaseUser.email || "").toLowerCase();
+      const userRef = doc(db, "users", firebaseUser.uid);
+
+      try {
+        let userSnap = await getDoc(userRef);
+
+        if (!userSnap.exists()) {
+          const inviteQuery = query(collection(db, "stores"), where("invitedEmails", "array-contains", email));
+          const storeMatches = await getDocs(inviteQuery);
+
+          if (storeMatches.empty) {
+            document.getElementById("auth-status-box").style.display = "none";
+            document.getElementById("auth-denied-box").style.display = "block";
+            document.getElementById("auth-denied-email").textContent = `Signed in as: ${email}`;
+            return;
+          }
+
+          const invitedStoreDoc = storeMatches.docs[0];
+          const assignedRole = invitedStoreDoc.data().invites?.[email];
+          if (!["owner", "staff"].includes(assignedRole)) {
+            document.getElementById("auth-status-box").style.display = "none";
+            document.getElementById("auth-denied-box").style.display = "block";
+            document.getElementById("auth-denied-email").textContent = `Invalid invite role for ${email}`;
+            return;
+          }
+
+          await setDoc(userRef, {
+            uid: firebaseUser.uid, email,
+            displayName: firebaseUser.displayName || email.split("@")[0],
+            photoURL: firebaseUser.photoURL || "",
+            role: assignedRole, storeId: invitedStoreDoc.id,
+            createdAt: serverTimestamp(), lastLoginAt: serverTimestamp()
+          });
+          userSnap = await getDoc(userRef);
+        } else {
+          await updateDoc(userRef, {
+            displayName: firebaseUser.displayName || userSnap.data().displayName || email,
+            photoURL: firebaseUser.photoURL || "",
+            lastLoginAt: serverTimestamp()
+          });
+        }
+
+        currentUserProfile = { id: userSnap.id, ...userSnap.data() };
+        const storeSnap = await getDoc(doc(db, "stores", currentUserProfile.storeId));
+        currentStore = storeSnap.exists() ? { id: storeSnap.id, ...storeSnap.data() } : { id: currentUserProfile.storeId, name: currentUserProfile.storeId };
+
+        await enterAppShell();
+      } catch (err) {
+        console.error(err);
+        showToast("Access error: " + (err.message || "Permission denied"));
+      }
+    });
+
+    async function enterAppShell() {
+      document.getElementById("auth-gate").style.display = "none";
+      document.getElementById("app-shell").style.display = "block";
+      document.getElementById("store-header-name").textContent = `${currentStore.name || currentStore.id} • ${currentStore.city || "Boutique"}`;
+      document.getElementById("user-display-name").textContent = currentUserProfile.displayName || currentUserProfile.email;
+      document.getElementById("user-role-badge").textContent = currentUserProfile.role.toUpperCase();
+
+      document.getElementById("invite-box").style.display = ["owner", "admin"].includes(currentUserProfile.role) ? "block" : "none";
+      document.getElementById("admin-billing-box").style.display = currentUserProfile.role === "admin" ? "block" : "none";
+
+      renderRequestForm();
+      await loadStoreData();
+      runRuleBuilder("Ready — submit the brief to save a session and build looks");
+    }
+
+    async function loadStoreData() {
+      const sid = currentUserProfile.storeId;
+      const byStore = (colName) => getDocs(query(collection(db, colName), where("storeId", "==", sid)));
+
+      const [prodSnap, userSnap, sessSnap, saleSnap, invSnap, subSnap, paySnap] = await Promise.all([
+        byStore("products"), byStore("users"), byStore("sessions"), byStore("sales"),
+        byStore("invoices"), byStore("subscriptions"), byStore("payments")
+      ]);
+
+      catalog = prodSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+      storeTeam = userSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+      storeSessions = sessSnap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (b.updatedAt?.seconds || 0) - (a.updatedAt?.seconds || 0));
+      storeSales = saleSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+      storeInvoices = invSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+      storeSubscriptions = subSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+      storePayments = paySnap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+      if (document.getElementById("screen-catalog").classList.contains("active")) renderCatalog();
+      if (document.getElementById("screen-ops").classList.contains("active")) renderOpsScreen();
+    }
+
+    /* =========================================================================
+       HELPERS & VISUALS
+    ========================================================================= */
+    function formatINR(amount) { return "₹" + Number(amount || 0).toLocaleString("en-IN"); }
+    function getColorHex(colorName) { return COLOR_PALETTE.find(c => c.name === colorName)?.hex || "#C8A96A"; }
+    function formatCheckedDate(dateStr) {
+      if (!dateStr) return "Not checked yet";
+      const d = new Date(dateStr);
+      if (isNaN(d.getTime())) return dateStr;
+      return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => el.classList.remove("show"), 2800);
+    }
+
+    function getItemVisualSrc(item) {
+      if (item.photoDataUrl) return item.photoDataUrl;
+      const hex = getColorHex(item.color);
+      const isLight = ["Ivory & Gold", "Blush Pastel", "Marigold Yellow", "Champagne Gold", "Sage Mint"].includes(item.color);
+      const stroke = isLight ? "#7a5b24" : "#f5dca0";
+      const bg = isLight ? "#f4ece0" : "#faf4ec";
+
+      let shape = "";
+      if (item.category === "outfit") {
+        shape = (item.subtype || "").toLowerCase().includes("saree")
+          ? `<path d="M40 22 L80 22 L75 44 L88 102 L32 102 L45 44 Z" fill="${hex}" stroke="${stroke}" stroke-width="1.6"/><path d="M40 22 L78 56 L72 62 L38 30 Z" fill="${stroke}" opacity="0.55"/>`
+          : `<path d="M46 20 L74 20 L69 44 L51 44 Z" fill="${hex}" stroke="${stroke}" stroke-width="1.6"/><path d="M50 45 L70 45 L94 102 L26 102 Z" fill="${hex}" stroke="${stroke}" stroke-width="1.6"/><path d="M32 95 Q60 89 88 95" fill="none" stroke="${stroke}" stroke-width="2.2"/>`;
+      } else if (item.category === "jewellery") {
+        shape = `<path d="M28 32 Q60 82 92 32" fill="none" stroke="${stroke}" stroke-width="4.5" stroke-linecap="round"/><circle cx="60" cy="68" r="8" fill="${hex}" stroke="${stroke}" stroke-width="2"/>`;
+      } else if (item.category === "footwear") {
+        shape = `<path d="M22 76 Q32 54 50 62 Q72 68 96 52 Q100 66 86 78 Q52 86 22 76 Z" fill="${hex}" stroke="${stroke}" stroke-width="1.8"/>`;
+      } else {
+        shape = `<path d="M48 26 Q60 16 72 26" fill="none" stroke="${stroke}" stroke-width="2.5"/><path d="M50 44 C30 58 32 94 60 94 C88 94 90 58 70 44 Z" fill="${hex}" stroke="${stroke}" stroke-width="1.8"/>`;
+      }
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="${bg}"/><circle cx="60" cy="60" r="46" fill="#fff" opacity="0.55"/>${shape}</svg>`;
+      return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+    }
+
+    function switchScreen(screenName) {
+      document.querySelectorAll(".screen").forEach(el => el.classList.remove("active"));
+      document.getElementById("screen-" + screenName).classList.add("active");
+      document.querySelectorAll(".nav-tab").forEach(btn => btn.classList.toggle("active", btn.dataset.screen === screenName));
+      if (screenName === "looks") renderLooksScreen();
+      if (screenName === "catalog") renderCatalog();
+      if (screenName === "ops") renderOpsScreen();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    /* =========================================================================
+       SCREEN 1: REQUEST FORM
+    ========================================================================= */
+    function renderRequestForm() {
+      document.getElementById("occasion-chips").innerHTML = OCCASIONS.map(occ =>
+        `<button type="button" class="chip ${requestState.occasion === occ ? "selected" : ""}" onclick="selectOccasion('${occ}')">${occ}</button>`
+      ).join("");
+
+      const presets = [35000, 75000, 125000, 200000];
+      document.getElementById("budget-presets").innerHTML = presets.map(p =>
+        `<button type="button" class="chip ${requestState.budget === p ? "selected" : ""}" onclick="setBudget(${p})">${formatINR(p)}</button>`
+      ).join("");
+      document.getElementById("budget-input").value = requestState.budget;
+      document.getElementById("budget-slider").value = Math.min(350000, requestState.budget);
+
+      document.getElementById("style-chips").innerHTML = customStyleOptions.map(st =>
+        `<button type="button" class="chip ${requestState.styleWords.includes(st) ? "selected" : ""}" onclick="toggleStyleWord('${st.replace(/'/g, "\\'")}')">${st}</button>`
+      ).join("");
+
+      document.getElementById("use-color-chips").innerHTML = COLOR_PALETTE.map(c =>
+        `<button type="button" class="chip ${requestState.useColors.includes(c.name) ? "selected" : ""}" onclick="toggleColor('use', '${c.name}')"><span class="swatch" style="background:${c.hex}"></span>${c.name}</button>`
+      ).join("");
+
+      document.getElementById("avoid-color-chips").innerHTML = COLOR_PALETTE.map(c =>
+        `<button type="button" class="chip ${requestState.avoidColors.includes(c.name) ? "avoid-selected" : ""}" onclick="toggleColor('avoid', '${c.name}')"><span class="swatch" style="background:${c.hex}"></span>${c.name}</button>`
+      ).join("");
+
+      document.getElementById("owned-grid").innerHTML = CATEGORIES.map(cat => {
+        const active = requestState.owned[cat.key];
+        return `<div class="owned-item ${active ? "active" : ""}" onclick="toggleOwned('${cat.key}')"><div class="owned-check">${active ? "✓" : ""}</div><div><div style="font-weight:700; font-size:14px;">Already owns ${cat.label}</div><div style="font-size:12px; color:var(--ink-muted);">${active ? "Category skipped" : "Selected from catalog"}</div></div></div>`;
+      }).join("");
+
+      document.getElementById("owned-note-input").value = requestState.ownedNote;
+    }
+
+    function selectOccasion(occ) { requestState.occasion = occ; renderRequestForm(); }
+    function setBudget(val) { requestState.budget = Math.max(5000, Math.min(1000000, Number(val) || 50000)); renderRequestForm(); }
+    function toggleStyleWord(word) {
+      const idx = requestState.styleWords.indexOf(word);
+      if (idx >= 0) requestState.styleWords.splice(idx, 1); else requestState.styleWords.push(word);
+      renderRequestForm();
+    }
+    function addCustomStyle() {
+      const input = document.getElementById("custom-style-input");
+      const val = input.value.trim();
+      if (!val) return;
+      if (!customStyleOptions.includes(val)) customStyleOptions.push(val);
+      if (!requestState.styleWords.includes(val)) requestState.styleWords.push(val);
+      input.value = "";
+      renderRequestForm();
+    }
+    function toggleColor(mode, colorName) {
+      if (mode === "use") {
+        const idx = requestState.useColors.indexOf(colorName);
+        if (idx >= 0) requestState.useColors.splice(idx, 1);
+        else { requestState.useColors.push(colorName); requestState.avoidColors = requestState.avoidColors.filter(c => c !== colorName); }
+      } else {
+        const idx = requestState.avoidColors.indexOf(colorName);
+        if (idx >= 0) requestState.avoidColors.splice(idx, 1);
+        else { requestState.avoidColors.push(colorName); requestState.useColors = requestState.useColors.filter(c => c !== colorName); }
+      }
+      renderRequestForm();
+    }
+    function toggleOwned(catKey) { requestState.owned[catKey] = !requestState.owned[catKey]; renderRequestForm(); }
+
+    function resetRequestForm() {
+      requestState = { occasion: "Mehendi", budget: 75000, styleWords: [], useColors: [], avoidColors: [], owned: { outfit: false, jewellery: false, footwear: false, bag: false }, ownedNote: "" };
+      sessionSignals = { excludedShownIds: new Set(), excludedFeedbackIds: new Set(), boostedIds: new Set(), avoidMoreColors: new Set(), avoidStyleTags: new Set(), maxPriceCeiling: null, budgetMultiplier: 1.0 };
+      activeSessionId = null;
+      sessionReactionsLog = [];
+      renderRequestForm();
+      showToast("Started fresh client brief");
+    }
+
+    async function submitRequest() {
+      requestState.budget = Math.max(5000, Number(document.getElementById("budget-input").value) || 75000);
+      requestState.ownedNote = document.getElementById("owned-note-input").value.trim();
+      activeSessionId = null; // Every new brief creates a fresh saved session
+      sessionReactionsLog = [{ type: "brief_submitted", at: new Date().toISOString() }];
+      sessionSignals = { excludedShownIds: new Set(), excludedFeedbackIds: new Set(), boostedIds: new Set(), avoidMoreColors: new Set(), avoidStyleTags: new Set(), maxPriceCeiling: null, budgetMultiplier: 1.0 };
+
+      runRuleBuilder("Built with fixed rules from your client brief");
+      await saveOrUpdateSession("brief_submitted");
+      switchScreen("looks");
+    }
+
+    /* =========================================================================
+       FIXED RULE-BASED LOOK BUILDER
+    ========================================================================= */
+    function isProductAvailable(p) {
+      return p && p.available === true && typeof p.price === "number" && Number.isFinite(p.price) && p.price > 0;
+    }
+
+    function matchesStyleWords(item, wantedStyles, avoidStylesSet) {
+      const itemStyles = (item.styles || []).map(s => s.toLowerCase());
+      if (avoidStylesSet.size > 0) {
+        const allInAvoid = itemStyles.length > 0 && itemStyles.every(is => avoidStylesSet.has(is));
+        if (allInAvoid) return false;
+      }
+      if (!wantedStyles.length) return true;
+      return wantedStyles.some(w => {
+        const lw = w.toLowerCase();
+        if (avoidStylesSet.has(lw)) return false;
+        return itemStyles.some(is => is === lw || is.includes(lw) || lw.includes(is));
+      });
+    }
+
+    function accessoryCoordinatesWith(acc, outfitColor, useColors, avoidSet) {
+      if (useColors.length > 0) {
+        if (useColors.includes(acc.color)) return true;
+        if (outfitColor && acc.color === outfitColor) return true;
+        if (NEUTRAL_METALLICS.includes(acc.color) && !avoidSet.has(acc.color)) return true;
+        return false;
+      }
+      if (!outfitColor) return true;
+      if (acc.color === outfitColor) return true;
+      if (NEUTRAL_METALLICS.includes(acc.color) && !avoidSet.has(acc.color)) return true;
+      return false;
+    }
+
+    function curateLooksWithRules() {
+      const skippedCategories = CATEGORIES.filter(c => requestState.owned[c.key]);
+      const neededCategories = CATEGORIES.filter(c => !requestState.owned[c.key]);
+
+      if (neededCategories.length === 0) {
+        return {
+          looks: [], skippedCategories, totalValidFound: 0, partialReason: "",
+          failureReason: "All 4 categories are marked as already owned. Uncheck at least one category so SENSEL can build a look."
+        };
+      }
+
+      const hardBudget = requestState.budget;
+      let effectiveBudget = Math.min(hardBudget, Math.floor(hardBudget * sessionSignals.budgetMultiplier));
+      if (sessionSignals.maxPriceCeiling !== null) {
+        effectiveBudget = Math.min(effectiveBudget, sessionSignals.maxPriceCeiling);
+      }
+
+      const avoidSet = new Set([...requestState.avoidColors, ...sessionSignals.avoidMoreColors]);
+      const excludedIds = new Set([...sessionSignals.excludedShownIds, ...sessionSignals.excludedFeedbackIds]);
+
+      // Funnel 1: Available products excluding already-shown / feedback-rejected items
+      const availByCat = {};
+      for (const cat of neededCategories) {
+        const allAvail = catalog.filter(p => p.category === cat.key && isProductAvailable(p));
+        if (allAvail.length === 0) {
+          return {
+            looks: [], skippedCategories, totalValidFound: 0, partialReason: "",
+            failureReason: `No products are marked Available in "${cat.label}". Mark at least one ${cat.label} as Available in Catalog Management.`
+          };
+        }
+        availByCat[cat.key] = allAvail.filter(p => !excludedIds.has(p.id));
+        if (availByCat[cat.key].length === 0) {
+          return {
+            looks: [], skippedCategories, totalValidFound: 0, partialReason: "",
+            failureReason: `All available "${cat.label}" items have already been shown or rejected in this session. Tap "Reset Shown Items" or start a new brief.`
+          };
+        }
+      }
+
+      // Funnel 2: Exclude avoided colours
+      const nonAvoidedByCat = {};
+      for (const cat of neededCategories) {
+        nonAvoidedByCat[cat.key] = availByCat[cat.key].filter(p => !avoidSet.has(p.color));
+        if (nonAvoidedByCat[cat.key].length === 0) {
+          return {
+            looks: [], skippedCategories, totalValidFound: 0, partialReason: "",
+            failureReason: `All remaining "${cat.label}" items are in avoided colour(s): ${Array.from(avoidSet).join(", ")}.`
+          };
+        }
+      }
+
+      // Funnel 3: Occasion match
+      const occasionByCat = {};
+      for (const cat of neededCategories) {
+        occasionByCat[cat.key] = nonAvoidedByCat[cat.key].filter(p => Array.isArray(p.occasions) && p.occasions.includes(requestState.occasion));
+        if (occasionByCat[cat.key].length === 0) {
+          return {
+            looks: [], skippedCategories, totalValidFound: 0, partialReason: "",
+            failureReason: `No remaining available "${cat.label}" items match the occasion "${requestState.occasion}".`
+          };
+        }
+      }
+
+      // Funnel 4: Style words match (respecting any style tags avoided via "Not what I meant -> Style")
+      const activeWantedStyles = requestState.styleWords.filter(w => !sessionSignals.avoidStyleTags.has(w.toLowerCase()));
+      const styleByCat = {};
+      for (const cat of neededCategories) {
+        styleByCat[cat.key] = occasionByCat[cat.key].filter(p => matchesStyleWords(p, activeWantedStyles, sessionSignals.avoidStyleTags));
+        if (styleByCat[cat.key].length === 0) {
+          return {
+            looks: [], skippedCategories, totalValidFound: 0, partialReason: "",
+            failureReason: `No remaining available "${cat.label}" items for "${requestState.occasion}" match the requested style rules.`
+          };
+        }
+      }
+
+      // Funnel 5: Preferred colours match (useColors)
+      const colorByCat = {};
+      for (const cat of neededCategories) {
+        if (requestState.useColors.length > 0) {
+          const activeUseColors = requestState.useColors.filter(c => !avoidSet.has(c));
+          if (cat.key === "outfit") {
+            colorByCat[cat.key] = activeUseColors.length > 0
+              ? styleByCat[cat.key].filter(p => activeUseColors.includes(p.color))
+              : styleByCat[cat.key];
+            if (colorByCat[cat.key].length === 0) {
+              return {
+                looks: [], skippedCategories, totalValidFound: 0, partialReason: "",
+                failureReason: `No remaining available Outfit matches "${requestState.occasion}", style rules, AND preferred colour(s) [${activeUseColors.join(", ")}].`
+              };
+            }
+          } else {
+            colorByCat[cat.key] = styleByCat[cat.key].filter(p => accessoryCoordinatesWith(p, null, activeUseColors, avoidSet));
+            if (colorByCat[cat.key].length === 0) {
+              return {
+                looks: [], skippedCategories, totalValidFound: 0, partialReason: "",
+                failureReason: `No remaining available "${cat.label}" coordinates with your colour constraints for "${requestState.occasion}".`
+              };
+            }
+          }
+        } else {
+          colorByCat[cat.key] = styleByCat[cat.key];
+        }
+      }
+
+      // Funnel 6: Minimum possible total vs budget ceiling
+      const cheapestItems = neededCategories.map(cat => {
+        const sorted = [...colorByCat[cat.key]].sort((a, b) => a.price - b.price);
+        return { label: cat.label, item: sorted[0] };
+      });
+      const minPossibleTotal = cheapestItems.reduce((sum, x) => sum + x.item.price, 0);
+
+      if (minPossibleTotal > effectiveBudget) {
+        const breakdown = cheapestItems.map(x => `${x.label}: ${x.item.name} (${formatINR(x.item.price)})`).join(" + ");
+        return {
+          looks: [], skippedCategories, totalValidFound: 0, partialReason: "",
+          failureReason: `No complete look fits within your ${formatINR(effectiveBudget)} budget ceiling. The cheapest remaining matching items total ${formatINR(minPossibleTotal)} (${breakdown}), exceeding budget by ${formatINR(minPossibleTotal - effectiveBudget)}.`
+        };
+      }
+
+      // Funnel 7: Enumerate valid combinations strictly <= effectiveBudget
+      const sortedPools = {};
+      for (const cat of neededCategories) {
+        sortedPools[cat.key] = [...colorByCat[cat.key]].sort((a, b) => a.price - b.price);
+      }
+
+      const validCombos = [];
+      const MAX_COMBOS = 350;
+      const activeUseColors = requestState.useColors.filter(c => !avoidSet.has(c));
+
+      function searchCombinations(catIdx, chosenMap, runningSum) {
+        if (validCombos.length >= MAX_COMBOS) return;
+        if (catIdx === neededCategories.length) {
+          const score = scoreCombination(chosenMap, effectiveBudget, activeUseColors);
+          const signature = neededCategories.map(c => `${c.key}:${chosenMap[c.key].id}`).join("|");
+          validCombos.push({ items: { ...chosenMap }, totalPrice: runningSum, score, signature });
+          return;
+        }
+        const catKey = neededCategories[catIdx].key;
+        const outfitColor = chosenMap.outfit ? chosenMap.outfit.color : null;
+        for (const candidate of sortedPools[catKey]) {
+          if (runningSum + candidate.price > effectiveBudget) break;
+          if (catKey !== "outfit" && !accessoryCoordinatesWith(candidate, outfitColor, activeUseColors, avoidSet)) continue;
+          chosenMap[catKey] = candidate;
+          searchCombinations(catIdx + 1, chosenMap, runningSum + candidate.price);
+          delete chosenMap[catKey];
+        }
+      }
+
+      searchCombinations(0, {}, 0);
+
+      if (validCombos.length === 0) {
+        return {
+          looks: [], skippedCategories, totalValidFound: 0, partialReason: "",
+          failureReason: `Matching items exist individually, but no colour-coordinated combination fits within ${formatINR(effectiveBudget)}.`
+        };
+      }
+
+      validCombos.sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        if (b.totalPrice !== a.totalPrice) return b.totalPrice - a.totalPrice;
+        return a.signature.localeCompare(b.signature);
+      });
+
+      const selectedCombos = pickDistinctLooks(validCombos, neededCategories);
+      const lookTitles = [
+        { title: "Signature Match", subtitle: "Highest rule match within budget" },
+        { title: "Distinct Edit", subtitle: "Alternative silhouette & pairing" },
+        { title: "Smart Balance", subtitle: "Different look & price balance" }
+      ];
+
+      const looks = selectedCombos.map((combo, idx) => ({
+        id: `LOOK-${idx + 1}-${combo.signature}`,
+        lookNumber: idx + 1,
+        title: lookTitles[idx].title,
+        subtitle: lookTitles[idx].subtitle,
+        neededCategories: neededCategories.map(c => c.key),
+        skippedCategories: skippedCategories.map(c => c.label),
+        items: combo.items,
+        totalPrice: combo.totalPrice,
+        loved: lovedLooks.some(l => l.signature === combo.signature),
+        signature: combo.signature
+      }));
+
+      let partialReason = "";
+      if (looks.length < 3) {
+        partialReason = `Only ${looks.length} distinct complete look(s) remain under all active rules and ${formatINR(effectiveBudget)}.`;
+      }
+
+      return { looks, skippedCategories, totalValidFound: validCombos.length, failureReason: "", partialReason };
+    }
+
+    function scoreCombination(itemsMap, budget, activeUseColors) {
+      let score = 0;
+      const items = Object.values(itemsMap);
+      const outfitColor = itemsMap.outfit ? itemsMap.outfit.color : null;
+
+      for (const it of items) {
+        if (activeUseColors.includes(it.color)) score += 30;
+        else if (outfitColor && it.color === outfitColor) score += 22;
+        else if (NEUTRAL_METALLICS.includes(it.color)) score += 12;
+
+        if (requestState.styleWords.length > 0) {
+          const itemStyles = (it.styles || []).map(s => s.toLowerCase());
+          for (const w of requestState.styleWords) {
+            if (itemStyles.some(is => is.includes(w.toLowerCase()))) score += 15;
+          }
+        }
+        if (sessionSignals.boostedIds.has(it.id)) score += 28;
+      }
+      const sum = items.reduce((s, it) => s + it.price, 0);
+      score += Math.round((sum / Math.max(budget, 1)) * 12);
+      return score;
+    }
+
+    function pickDistinctLooks(sortedCombos, neededCategories) {
+      const hasOutfit = neededCategories.some(c => c.key === "outfit");
+      const chosen = [];
+      const usedSignatures = new Set();
+      const usedOutfitIds = new Set();
+      const usedItemIds = new Set();
+
+      // Pass 1: completely distinct outfits AND distinct accessories
+      for (const combo of sortedCombos) {
+        if (chosen.length === 3) break;
+        if (usedSignatures.has(combo.signature)) continue;
+        if (hasOutfit && usedOutfitIds.has(combo.items.outfit.id)) continue;
+        const sharesAcc = neededCategories.filter(c => c.key !== "outfit").some(c => usedItemIds.has(combo.items[c.key].id));
+        if (sharesAcc) continue;
+
+        chosen.push(combo);
+        usedSignatures.add(combo.signature);
+        if (hasOutfit) usedOutfitIds.add(combo.items.outfit.id);
+        neededCategories.forEach(c => usedItemIds.add(combo.items[c.key].id));
+      }
+
+      // Pass 2: distinct outfits (allow accessory reuse only if needed)
+      if (chosen.length < 3 && hasOutfit) {
+        for (const combo of sortedCombos) {
+          if (chosen.length === 3) break;
+          if (usedSignatures.has(combo.signature)) continue;
+          if (usedOutfitIds.has(combo.items.outfit.id)) continue;
+          chosen.push(combo);
+          usedSignatures.add(combo.signature);
+          usedOutfitIds.add(combo.items.outfit.id);
+        }
+      }
+
+      // Pass 3: distinct signatures
+      if (chosen.length < 3) {
+        for (const combo of sortedCombos) {
+          if (chosen.length === 3) break;
+          if (usedSignatures.has(combo.signature)) continue;
+          chosen.push(combo);
+          usedSignatures.add(combo.signature);
+        }
+      }
+
+      return chosen;
+    }
+
+    function runRuleBuilder(contextMsg = "") {
+      curationResult = curateLooksWithRules();
+      const banner = document.getElementById("looks-context-banner");
+      let effectiveBudget = Math.min(requestState.budget, Math.floor(requestState.budget * sessionSignals.budgetMultiplier));
+      if (sessionSignals.maxPriceCeiling !== null) effectiveBudget = Math.min(effectiveBudget, sessionSignals.maxPriceCeiling);
+
+      if (curationResult.looks.length > 0 && (contextMsg || curationResult.partialReason)) {
+        banner.style.display = "flex";
+        const msg = curationResult.partialReason || contextMsg;
+        banner.innerHTML = `<span>✓ ${msg}</span><span style="font-size:12px;">Max ceiling: ${formatINR(effectiveBudget)} • Excluded shown items: ${sessionSignals.excludedShownIds.size}</span>`;
+      } else {
+        banner.style.display = "none";
+      }
+    }
+
+    async function saveOrUpdateSession(reactionEvent, extraMeta = {}) {
+      if (!currentUserProfile) return;
+      if (reactionEvent && reactionEvent !== "brief_submitted") {
+        sessionReactionsLog.push({ type: reactionEvent, at: new Date().toISOString(), ...extraMeta });
+      }
+
+      const payload = {
+        storeId: currentUserProfile.storeId,
+        staffUid: currentUserProfile.uid,
+        staffEmail: currentUserProfile.email,
+        occasion: requestState.occasion,
+        budget: requestState.budget,
+        styleWords: requestState.styleWords,
+        useColors: requestState.useColors,
+        avoidColors: requestState.avoidColors,
+        owned: requestState.owned,
+        excludedShownCount: sessionSignals.excludedShownIds.size,
+        looksBuiltCount: curationResult.looks.length,
+        failureReason: curationResult.failureReason || "",
+        looksSummary: curationResult.looks.map(l => ({
+          title: l.title, totalPrice: l.totalPrice, loved: l.loved,
+          itemIds: Object.values(l.items).map(it => it.id)
+        })),
+        reactions: sessionReactionsLog,
+        lastReaction: reactionEvent,
+        updatedAt: serverTimestamp()
+      };
+
+      if (!activeSessionId) {
+        const ref = await addDoc(collection(db, "sessions"), {
+          ...payload,
+          outcome: "pending",
+          billAmount: null,
+          outcomeReason: "",
+          createdAt: serverTimestamp()
+        });
+        activeSessionId = ref.id;
+      } else {
+        await updateDoc(doc(db, "sessions", activeSessionId), payload);
+      }
+      await loadStoreData();
+    }
+
+    /* =========================================================================
+       SCREEN 2 & 3 RENDERING & REACTIONS
+    ========================================================================= */
+    function renderLooksScreen() {
+      const skippedNames = curationResult.skippedCategories.map(c => c.label);
+      let effectiveBudget = Math.min(requestState.budget, Math.floor(requestState.budget * sessionSignals.budgetMultiplier));
+      if (sessionSignals.maxPriceCeiling !== null) effectiveBudget = Math.min(effectiveBudget, sessionSignals.maxPriceCeiling);
+
+      document.getElementById("brief-summary-bar").innerHTML = `
+        <div class="brief-pills">
+          <span class="brief-pill">🎉 ${requestState.occasion}</span>
+          <span class="brief-pill">💰 Max Budget: ${formatINR(effectiveBudget)}</span>
+          ${requestState.styleWords.length ? `<span class="brief-pill">✨ ${requestState.styleWords.join(", ")}</span>` : ""}
+          ${requestState.useColors.length ? `<span class="brief-pill">🎨 Use: ${requestState.useColors.join(", ")}</span>` : ""}
+          ${requestState.avoidColors.length || sessionSignals.avoidMoreColors.size ? `<span class="brief-pill" style="color:var(--danger)">🚫 Avoid: ${Array.from(new Set([...requestState.avoidColors, ...sessionSignals.avoidMoreColors])).join(", ")}</span>` : ""}
+          ${skippedNames.length ? `<span class="brief-pill" style="background:var(--gold-soft)">⏭ Skipped (Owned): ${skippedNames.join(", ")}</span>` : ""}
+        </div>
+        <div style="font-size:13px; color:var(--ink-muted); font-weight:600;">
+          ${curationResult.looks.length} of 3 complete look(s)
+        </div>
+      `;
+
+      const diagBox = document.getElementById("looks-diagnostic-box");
+      const grid = document.getElementById("looks-grid");
+      const sessionBar = document.getElementById("session-reactions-bar");
+
+      if (curationResult.looks.length === 0) {
+        const hasExclusions = sessionSignals.excludedShownIds.size > 0 || sessionSignals.excludedFeedbackIds.size > 0;
+        diagBox.innerHTML = `
+          <div class="diagnostic-card">
+            <h3>No Complete Look Possible</h3>
+            <p>${curationResult.failureReason}</p>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              ${hasExclusions ? `<button class="btn btn-primary" onclick="resetShownExclusions()">Reset Excluded / Shown Items</button>` : ""}
+              <button class="btn btn-outline" onclick="switchScreen('request')">Adjust Client Brief</button>
+              <button class="btn btn-outline" onclick="switchScreen('catalog')">Check Available Catalog</button>
+            </div>
+          </div>
+        `;
+        grid.innerHTML = "";
+        sessionBar.style.display = "none";
+        return;
+      }
+
+      diagBox.innerHTML = "";
+      sessionBar.style.display = "flex";
+
+      grid.innerHTML = curationResult.looks.map(look => {
+        const diff = effectiveBudget - look.totalPrice;
+        const slotsHtml = look.neededCategories.map(catKey => {
+          const item = look.items[catKey];
+          if (!item) return "";
+          const catLabel = CATEGORIES.find(c => c.key === catKey)?.label || catKey;
+          return `
+            <div class="look-item-row">
+              <div class="item-thumb"><img src="${getItemVisualSrc(item)}" alt="${item.name}" /></div>
+              <div class="item-meta">
+                <div class="item-cat"><span>${catLabel}</span><span>${item.color}</span></div>
+                <div class="item-name" title="${item.name}">${item.name}</div>
+                <div class="item-bottom">
+                  <span class="item-rack">${item.sku || item.id.slice(0, 6)} • ${item.rack}</span>
+                  <span class="item-price">${formatINR(item.price)}</span>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        return `
+          <article class="look-card ${look.loved ? "loved" : ""}">
+            <div class="look-header">
+              <div>
+                <div class="look-kicker">Look ${look.lookNumber}</div>
+                <h3 class="look-title">${look.title}</h3>
+                <div class="look-subtitle">${look.subtitle}</div>
+              </div>
+              ${look.loved ? `<span class="badge" style="background:var(--emerald-soft); color:var(--emerald);">♥ Saved</span>` : ""}
+            </div>
+
+            ${look.skippedCategories.length ? `
+              <div class="skipped-banner">
+                Skipped (Already Owned): ${look.skippedCategories.join(", ")}
+                ${requestState.ownedNote ? ` — ${requestState.ownedNote}` : ""}
+              </div>
+            ` : ""}
+
+            <div class="look-items">${slotsHtml}</div>
+
+            <div class="look-footer">
+              <div class="look-total-row">
+                <div>
+                  <div class="look-total-label">Store Spend Total</div>
+                  <span class="budget-tag">${formatINR(diff)} under budget</span>
+                </div>
+                <div class="look-total-amount">${formatINR(look.totalPrice)}</div>
+              </div>
+
+              <div class="reaction-bar">
+                <button class="btn btn-reaction btn-love ${look.loved ? "btn-emerald-soft" : "btn-primary"}" onclick="handleLoveIt('${look.id}')">
+                  ${look.loved ? "✓ Loved & Saved" : "♥ Love it"}
+                </button>
+                <button class="btn btn-reaction btn-outline" onclick="handleShowMore('${look.id}')">↻ Show more</button>
+                <button class="btn btn-reaction btn-danger-soft" onclick="openNotWhatIMeantModal('${look.id}')">✕ Not what I meant</button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    async function handleLoveIt(lookId) {
+      const look = curationResult.looks.find(l => l.id === lookId);
+      if (!look) return;
+      look.loved = !look.loved;
+
+      if (look.loved) {
+        Object.values(look.items).forEach(it => sessionSignals.boostedIds.add(it.id));
+        if (!lovedLooks.some(l => l.signature === look.signature)) {
+          lovedLooks.unshift({ ...look, occasion: requestState.occasion });
+        }
+        showToast("Saved Look " + look.lookNumber + " ♥");
+      } else {
+        lovedLooks = lovedLooks.filter(l => l.signature !== look.signature);
+      }
+
+      document.getElementById("loved-count").textContent = lovedLooks.length;
+      renderLooksScreen();
+      await saveOrUpdateSession("love_it", { lookTitle: look.title, totalPrice: look.totalPrice });
+    }
+
+    async function handleShowMore(lookId) {
+      // Strictly exclude EVERY item already shown in the current looks
+      curationResult.looks.forEach(l => {
+        Object.values(l.items).forEach(it => {
+          if (it?.id) sessionSignals.excludedShownIds.add(it.id);
+        });
+      });
+
+      runRuleBuilder(`Excluded ${sessionSignals.excludedShownIds.size} already-shown item(s)`);
+      renderLooksScreen();
+      await saveOrUpdateSession("show_more", { excludedShownCount: sessionSignals.excludedShownIds.size });
+    }
+
+    async function resetShownExclusions() {
+      sessionSignals.excludedShownIds.clear();
+      sessionSignals.excludedFeedbackIds.clear();
+      sessionSignals.avoidMoreColors.clear();
+      sessionSignals.avoidStyleTags.clear();
+      sessionSignals.maxPriceCeiling = null;
+      sessionSignals.budgetMultiplier = 1.0;
+      runRuleBuilder("Reset shown & feedback exclusions");
+      renderLooksScreen();
+      await saveOrUpdateSession("reset_exclusions");
+    }
+
+    function openNotWhatIMeantModal(lookId) {
+      activeFeedbackTargetLookId = lookId;
+      selectedFeedbackReasons.clear();
+      document.getElementById("feedback-note").value = "";
+      renderFeedbackReasons();
+      document.getElementById("feedback-modal").classList.add("open");
+    }
+
+    function renderFeedbackReasons() {
+      document.getElementById("feedback-reason-chips").innerHTML = FEEDBACK_OPTIONS.map(r =>
+        `<button type="button" class="chip ${selectedFeedbackReasons.has(r.key) ? "selected" : ""}" onclick="toggleFeedbackReason('${r.key}')">${r.label}</button>`
+      ).join("");
+    }
+
+    function toggleFeedbackReason(key) {
+      if (selectedFeedbackReasons.has(key)) selectedFeedbackReasons.delete(key);
+      else selectedFeedbackReasons.add(key);
+      renderFeedbackReasons();
+    }
+
+    async function applyFeedbackAndRegenerate() {
+      if (selectedFeedbackReasons.size === 0) {
+        showToast("Please select what was wrong: Price, Colour, or Style");
+        return;
+      }
+
+      const targets = activeFeedbackTargetLookId
+        ? curationResult.looks.filter(l => l.id === activeFeedbackTargetLookId)
+        : curationResult.looks;
+
+      const changes = [];
+
+      // Always exclude the rejected look's exact items so the next result MUST change
+      targets.forEach(t => {
+        Object.values(t.items).forEach(it => sessionSignals.excludedFeedbackIds.add(it.id));
+      });
+
+      if (selectedFeedbackReasons.has("price")) {
+        const minShownTotal = Math.min(...curationResult.looks.map(l => l.totalPrice));
+        const eightyPct = Math.floor(requestState.budget * sessionSignals.budgetMultiplier * 0.8);
+        const strictLower = Math.max(5000, Math.min(eightyPct, minShownTotal - 1));
+        sessionSignals.maxPriceCeiling = strictLower;
+        changes.push(`Price capped at ${formatINR(strictLower)}`);
+      }
+
+      if (selectedFeedbackReasons.has("colour")) {
+        targets.forEach(t => {
+          if (t.items.outfit) sessionSignals.avoidMoreColors.add(t.items.outfit.color);
+          else Object.values(t.items).forEach(it => sessionSignals.avoidMoreColors.add(it.color));
+        });
+        changes.push(`Excluded colour(s): ${Array.from(sessionSignals.avoidMoreColors).join(", ")}`);
+      }
+
+      if (selectedFeedbackReasons.has("style")) {
+        targets.forEach(t => {
+          if (t.items.outfit && Array.isArray(t.items.outfit.styles) && t.items.outfit.styles.length > 0) {
+            sessionSignals.avoidStyleTags.add(t.items.outfit.styles[0].toLowerCase());
+          }
+        });
+        changes.push("Shifted away from rejected style");
+      }
+
+      const note = document.getElementById("feedback-note").value.trim();
+      closeModal("feedback-modal");
+
+      runRuleBuilder(`Changed result (${changes.join(" • ")})`);
+      renderLooksScreen();
+      await saveOrUpdateSession("not_what_i_meant", {
+        reasons: Array.from(selectedFeedbackReasons),
+        note,
+        changes
+      });
+    }
+
+    /* =========================================================================
+       SESSION OUTCOME RECORDING (BOUGHT / NOT BOUGHT, BILL AMOUNT, REASON)
+    ========================================================================= */
+    function openOutcomeModal(sessionId = null) {
+      const targetId = sessionId || activeSessionId;
+      if (!targetId) {
+        showToast("Submit a request brief first to create a session");
+        return;
+      }
+      document.getElementById("outcome-session-id").value = targetId;
+
+      const existingSession = storeSessions.find(s => s.id === targetId);
+      const defaultBill = lovedLooks[0]?.totalPrice || curationResult.looks[0]?.totalPrice || existingSession?.billAmount || 0;
+
+      setOutcomeChoice(existingSession?.outcome === "not_bought" ? "not_bought" : "bought");
+      document.getElementById("outcome-bill-input").value = existingSession?.billAmount ?? defaultBill;
+      document.getElementById("outcome-customer-input").value = existingSession?.customerName || "";
+      document.getElementById("outcome-reason-input").value = existingSession?.outcomeReason || "";
+      document.getElementById("outcome-modal").classList.add("open");
+    }
+
+    function setOutcomeChoice(choice) {
+      outcomeChoice = choice;
+      document.getElementById("btn-outcome-bought").classList.toggle("selected", choice === "bought");
+      document.getElementById("btn-outcome-not-bought").classList.toggle("avoid-selected", choice === "not_bought");
+
+      const billInput = document.getElementById("outcome-bill-input");
+      if (choice === "not_bought") {
+        billInput.value = 0;
+      } else if (Number(billInput.value) === 0) {
+        billInput.value = lovedLooks[0]?.totalPrice || curationResult.looks[0]?.totalPrice || "";
+      }
+
+      document.getElementById("outcome-reason-chips").innerHTML = OUTCOME_REASONS[choice].map(r =>
+        `<button type="button" class="chip" onclick="document.getElementById('outcome-reason-input').value='${r.replace(/'/g, "\\'")}'">${r}</button>`
+      ).join("");
+    }
+
+    async function saveSessionOutcome() {
+      const sessId = document.getElementById("outcome-session-id").value;
+      const billAmount = Math.max(0, Number(document.getElementById("outcome-bill-input").value) || 0);
+      const customerName = document.getElementById("outcome-customer-input").value.trim() || "Walk-in Client";
+      const outcomeReason = document.getElementById("outcome-reason-input").value.trim();
+
+      if (!outcomeReason) {
+        showToast("Please enter or pick a reason");
+        return;
+      }
+      if (outcomeChoice === "bought" && billAmount <= 0) {
+        showToast("Enter the final bill amount in ₹ for a purchase");
+        return;
+      }
+
+      try {
+        await updateDoc(doc(db, "sessions", sessId), {
+          outcome: outcomeChoice,
+          billAmount: outcomeChoice === "bought" ? billAmount : 0,
+          outcomeReason,
+          customerName,
+          outcomeRecordedAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        });
+
+        // If bought, also record into `sales` and `invoices`
+        if (outcomeChoice === "bought") {
+          const chosenLook = lovedLooks[0] || curationResult.looks[0];
+          const itemsSold = chosenLook
+            ? Object.values(chosenLook.items).map(it => ({ productId: it.id, name: it.name, category: it.category, price: it.price }))
+            : [];
+          const subtotal = Math.round(billAmount / 1.12);
+          const gstAmount = billAmount - subtotal;
+
+          const saleRef = await addDoc(collection(db, "sales"), {
+            storeId: currentUserProfile.storeId,
+            sessionId: sessId,
+            staffUid: currentUserProfile.uid,
+            customerName,
+            lookTitle: chosenLook?.title || "In-Store Purchase",
+            items: itemsSold,
+            totalAmount: billAmount,
+            reason: outcomeReason,
+            createdAt: serverTimestamp()
+          });
+
+          await addDoc(collection(db, "invoices"), {
+            storeId: currentUserProfile.storeId,
+            saleId: saleRef.id,
+            invoiceNumber: "INV-" + Date.now().toString().slice(-6),
+            customerName,
+            subtotal,
+            gstAmount,
+            totalAmount: billAmount,
+            status: "issued",
+            createdAt: serverTimestamp()
+          });
+        }
+
+        closeModal("outcome-modal");
+        await loadStoreData();
+        showToast(`Saved session outcome: ${outcomeChoice === "bought" ? "Bought" : "Did Not Buy"}`);
+      } catch (err) {
+        showToast("Failed to save outcome: " + err.message);
+      }
+    }
+
+    /* =========================================================================
+       SHORTLIST MODAL
+    ========================================================================= */
+    function openShortlistModal() {
+      const body = document.getElementById("shortlist-body");
+      if (lovedLooks.length === 0) {
+        body.innerHTML = `<p style="color:var(--ink-muted);">No looks saved yet. Tap <strong>♥ Love it</strong> on any look.</p>`;
+      } else {
+        body.innerHTML = lovedLooks.map(l => `
+          <div class="card" style="margin-bottom: 12px; padding: 14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <div><strong>${l.title}</strong> • <span style="color:var(--ink-muted); font-size:13px;">${l.occasion || ""}</span></div>
+              <strong style="color:var(--brand); font-size:18px;">${formatINR(l.totalPrice)}</strong>
+            </div>
+            <div style="font-size:13px; color:var(--ink-muted); display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+              ${l.neededCategories.map(catKey => {
+                const it = l.items[catKey];
+                const label = CATEGORIES.find(c => c.key === catKey)?.label || catKey;
+                return it ? `<div><strong>${label}:</strong> ${it.name} (${formatINR(it.price)})</div>` : "";
+              }).join("")}
+            </div>
+            <div style="margin-top:12px; display:flex; justify-content:flex-end; gap:8px;">
+              <button class="btn btn-soft" onclick="removeFromShortlist('${l.signature}')">Remove</button>
+              <button class="btn btn-primary" onclick="closeModal('shortlist-modal'); openOutcomeModal()">Record Bought &amp; Bill</button>
+            </div>
+          </div>
+        `).join("");
+      }
+      document.getElementById("shortlist-modal").classList.add("open");
+    }
+
+    function removeFromShortlist(signature) {
+      lovedLooks = lovedLooks.filter(l => l.signature !== signature);
+      curationResult.looks.forEach(l => { if (l.signature === signature) l.loved = false; });
+      document.getElementById("loved-count").textContent = lovedLooks.length;
+      openShortlistModal();
+      renderLooksScreen();
+    }
+
+    /* =========================================================================
+       SCREEN 4: CATALOG MANAGEMENT + STOCK LAST CHECKED + CSV IMPORT
+    ========================================================================= */
+    function renderCatalog() {
+      const filters = [{ key: "all", label: `All (${catalog.length})` }]
+        .concat(CATEGORIES.map(c => ({ key: c.key, label: `${c.label} (${catalog.filter(i => i.category === c.key).length})` })));
+
+      document.getElementById("catalog-filter-chips").innerHTML = filters.map(f =>
+        `<button type="button" class="chip ${catalogFilter === f.key ? "selected" : ""}" onclick="setCatalogFilter('${f.key}')">${f.label}</button>`
+      ).join("");
+
+      const q = (document.getElementById("catalog-search").value || "").toLowerCase().trim();
+      const filtered = catalog.filter(item => {
+        if (catalogFilter !== "all" && item.category !== catalogFilter) return false;
+        if (!q) return true;
+        return `${item.name} ${item.sku || ""} ${item.rack} ${item.color} ${item.subtype} ${(item.styles || []).join(" ")}`.toLowerCase().includes(q);
+      });
+
+      const grid = document.getElementById("catalog-grid");
+      if (!filtered.length) {
+        grid.innerHTML = `<div class="card" style="grid-column:1/-1; text-align:center; color:var(--ink-muted);">No products found. Click <strong>Seed Sample Products</strong> or <strong>Import CSV</strong>.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(item => `
+        <div class="catalog-card ${item.available === true ? "" : "unavailable"}">
+          <div class="catalog-card-top">
+            <div class="item-thumb"><img src="${getItemVisualSrc(item)}" alt="${item.name}" /></div>
+            <div style="min-width:0; flex:1;">
+              <div class="item-cat"><span>${item.category} • ${item.subtype || ""}</span><span>${item.sku || item.id.slice(0, 6)}</span></div>
+              <div class="item-name" style="white-space:normal;">${item.name}</div>
+              <div style="font-size:13px; color:var(--ink-muted);">
+                <span class="swatch" style="display:inline-block; vertical-align:middle; width:11px; height:11px; background:${getColorHex(item.color)}; margin-right:4px;"></span>
+                ${item.color} • ${item.rack}
+              </div>
+            </div>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong style="font-size:18px; color:var(--brand);">${formatINR(item.price)}</strong>
+            <button class="chip ${item.available === true ? "selected" : ""}" style="min-height:34px; padding:4px 12px; font-size:12px;" onclick="toggleAvailable('${item.id}')">
+              ${item.available === true ? "● Available" : "○ Unavailable"}
+            </button>
+          </div>
+          <div class="stock-checked-row">
+            <span>Stock checked: <strong>${formatCheckedDate(item.stockCheckedAt)}</strong></span>
+            <button class="btn btn-soft" style="min-height:28px; padding:3px 8px; font-size:11.5px;" onclick="markStockCheckedToday('${item.id}')">✓ Checked Today</button>
+          </div>
+          <div style="font-size:12px; color:var(--ink-muted);">
+            <strong>Occasions:</strong> ${(item.occasions || []).join(", ")}<br/>
+            <strong>Styles:</strong> ${(item.styles || []).join(", ")}
+          </div>
+          <div class="catalog-actions">
+            <button class="btn btn-outline" style="flex:1; min-height:38px; padding:6px 10px; font-size:13px;" onclick="openCatalogModal('${item.id}')">Edit</button>
+            <button class="btn btn-danger-soft" style="min-height:38px; padding:6px 12px; font-size:13px;" onclick="deleteCatalogItem('${item.id}')">Delete</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function setCatalogFilter(key) { catalogFilter = key; renderCatalog(); }
+
+    async function seedSampleProductsToFirestore() {
+      if (!currentUserProfile) return;
+      try {
+        for (const p of SAMPLE_PRODUCTS) {
+          await addDoc(collection(db, "products"), {
+            ...p,
+            storeId: currentUserProfile.storeId,
+            createdAt: serverTimestamp()
+          });
+        }
+        await loadStoreData();
+        runRuleBuilder("Sample products seeded to Firestore");
+        showToast("Seeded sample products into Firestore!");
+      } catch (err) {
+        showToast("Error seeding products: " + err.message);
+      }
+    }
+
+    async function toggleAvailable(id) {
+      const item = catalog.find(i => i.id === id);
+      if (!item) return;
+      await updateDoc(doc(db, "products", id), {
+        available: !(item.available === true),
+        stockCheckedAt: todayISODate()
+      });
+      await loadStoreData();
+      runRuleBuilder("Catalog availability updated");
+      showToast(`${item.name} updated & stock checked today`);
+    }
+
+    async function markStockCheckedToday(id) {
+      await updateDoc(doc(db, "products", id), { stockCheckedAt: todayISODate() });
+      await loadStoreData();
+      showToast("Stock check date updated to today");
+    }
+
+    async function deleteCatalogItem(id) {
+      await deleteDoc(doc(db, "products", id));
+      await loadStoreData();
+      runRuleBuilder("Catalog updated");
+      showToast("Product deleted");
+    }
+
+    function openCatalogModal(editId = null) {
+      document.getElementById("cat-color").innerHTML = COLOR_PALETTE.map(c => `<option value="${c.name}">${c.name}</option>`).join("");
+      document.getElementById("cat-photo-file").value = "";
+
+      if (editId) {
+        const item = catalog.find(i => i.id === editId);
+        if (!item) return;
+        document.getElementById("catalog-modal-title").textContent = "Edit Catalog Item";
+        document.getElementById("cat-edit-id").value = item.id;
+        document.getElementById("cat-name").value = item.name;
+        document.getElementById("cat-category").value = item.category;
+        document.getElementById("cat-price").value = item.price;
+        document.getElementById("cat-color").value = item.color;
+        document.getElementById("cat-rack").value = item.rack;
+        document.getElementById("cat-subtype").value = item.subtype || "";
+        document.getElementById("cat-sku").value = item.sku || "";
+        document.getElementById("cat-checked-date").value = item.stockCheckedAt || todayISODate();
+        document.getElementById("cat-occasions").value = (item.occasions || []).join(", ");
+        document.getElementById("cat-styles").value = (item.styles || []).join(", ");
+      } else {
+        document.getElementById("catalog-modal-title").textContent = "Add Catalog Item";
+        document.getElementById("cat-edit-id").value = "";
+        document.getElementById("cat-name").value = "";
+        document.getElementById("cat-category").value = "outfit";
+        document.getElementById("cat-price").value = "";
+        document.getElementById("cat-color").value = COLOR_PALETTE[0].name;
+        document.getElementById("cat-rack").value = "";
+        document.getElementById("cat-subtype").value = "";
+        document.getElementById("cat-sku").value = "";
+        document.getElementById("cat-checked-date").value = todayISODate();
+        document.getElementById("cat-occasions").value = "Wedding / Pheras, Sangeet";
+        document.getElementById("cat-styles").value = "Regal Heritage";
+      }
+      document.getElementById("catalog-modal").classList.add("open");
+    }
+
+    function saveCatalogItem() {
+      const editId = document.getElementById("cat-edit-id").value;
+      const name = document.getElementById("cat-name").value.trim();
+      const category = document.getElementById("cat-category").value;
+      const price = Number(document.getElementById("cat-price").value);
+      const color = document.getElementById("cat-color").value;
+      const rack = document.getElementById("cat-rack").value.trim() || "Floor Display";
+      const subtype = document.getElementById("cat-subtype").value.trim() || category;
+      const sku = document.getElementById("cat-sku").value.trim() || (category[0].toUpperCase() + "-" + Math.floor(500 + Math.random() * 499));
+      const stockCheckedAt = document.getElementById("cat-checked-date").value || todayISODate();
+      const occasions = document.getElementById("cat-occasions").value.split(",").map(s => s.trim()).filter(Boolean);
+      const styles = document.getElementById("cat-styles").value.split(",").map(s => s.trim()).filter(Boolean);
+
+      if (!name || !Number.isFinite(price) || price <= 0) {
+        showToast("Enter item name and valid positive rupee price");
+        return;
+      }
+
+      const fileInput = document.getElementById("cat-photo-file");
+      const persist = async (photoDataUrl) => {
+        const data = { storeId: currentUserProfile.storeId, sku, name, category, price, color, rack, subtype, occasions, styles, stockCheckedAt };
+        if (photoDataUrl) data.photoDataUrl = photoDataUrl;
+
+        if (editId) {
+          await updateDoc(doc(db, "products", editId), data);
+        } else {
+          await addDoc(collection(db, "products"), { ...data, available: true, createdAt: serverTimestamp() });
+        }
+        closeModal("catalog-modal");
+        await loadStoreData();
+        runRuleBuilder("Catalog updated");
+        showToast("Saved to Firestore products");
+      };
+
+      if (fileInput.files && fileInput.files[0]) {
+        const reader = new FileReader();
+        reader.onload = e => persist(e.target.result);
+        reader.readAsDataURL(fileInput.files[0]);
+      } else {
+        persist(null);
+      }
+    }
+
+    /* =========================================================================
+       CSV IMPORT FOR CATALOG
+    ========================================================================= */
+    function openCsvModal() {
+      document.getElementById("csv-file-input").value = "";
+      document.getElementById("csv-paste-input").value = "";
+      document.getElementById("csv-preview-box").style.display = "none";
+      document.getElementById("btn-csv-import").disabled = true;
+      parsedCsvRows = [];
+      document.getElementById("csv-modal").classList.add("open");
+    }
+
+    function downloadCsvTemplate() {
+      const sample = [
+        "sku,name,category,subtype,price,color,rack,occasions,styles,available,stockCheckedAt",
+        "O-201,Meera Crimson Zardozi Lehenga,outfit,Lehenga,96000,Sindoor Red,Bridal Bay A-09,Wedding / Pheras;Reception,Regal Heritage;Heirloom Zardozi,true,2026-12-28",
+        "J-220,Gauri Gold Kundan Choker,jewellery,Choker Set,18500,Ivory & Gold,Jewellery Vault J-10,Wedding / Pheras;Festive / Puja,Regal Heritage;Handloom Silk,true,2026-12-28",
+        "F-320,Noor Ivory Embroidered Jutti,footwear,Jutti,4600,Ivory & Gold,Footwear Wall F-12,Wedding / Pheras;Sangeet,Regal Heritage;Dance-Friendly,true,2026-12-28",
+        "B-420,Zari Crimson Velvet Potli,bag,Potli,4800,Sindoor Red,Accessories Rack K-12,Wedding / Pheras;Reception,Regal Heritage;Heirloom Zardozi,true,2026-12-28"
+      ].join("\n");
+      const blob = new Blob([sample], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "sensel-catalog-template.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function handleCsvFileSelect(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        document.getElementById("csv-paste-input").value = e.target.result;
+        previewCsvText();
+      };
+      reader.readAsText(file);
+    }
+
+    function parseCsvMatrix(text) {
+      const rows = [];
+      let row = [];
+      let field = "";
+      let inQuotes = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i + 1];
+        if (inQuotes) {
+          if (ch === '"' && next === '"') { field += '"'; i++; }
+          else if (ch === '"') { inQuotes = false; }
+          else { field += ch; }
+        } else {
+          if (ch === '"') { inQuotes = true; }
+          else if (ch === ',') { row.push(field.trim()); field = ""; }
+          else if (ch === '\r' && next === '\n') { row.push(field.trim()); rows.push(row); row = []; field = ""; i++; }
+          else if (ch === '\n' || ch === '\r') { row.push(field.trim()); rows.push(row); row = []; field = ""; }
+          else { field += ch; }
+        }
+      }
+      if (field.length > 0 || row.length > 0) {
+        row.push(field.trim());
+        rows.push(row);
+      }
+      return rows.filter(r => r.some(cell => cell !== ""));
+    }
+
+    function previewCsvText() {
+      const raw = document.getElementById("csv-paste-input").value.trim();
+      const box = document.getElementById("csv-preview-box");
+      const btn = document.getElementById("btn-csv-import");
+
+      if (!raw) {
+        box.style.display = "none";
+        btn.disabled = true;
+        parsedCsvRows = [];
+        return;
+      }
+
+      const matrix = parseCsvMatrix(raw);
+      if (matrix.length < 2) {
+        box.style.display = "block";
+        box.innerHTML = `<span style="color:var(--danger);">CSV must contain a header row and at least one product row.</span>`;
+        btn.disabled = true;
+        return;
+      }
+
+      const headers = matrix[0].map(h => h.toLowerCase().replace(/\s+/g, ""));
+      const idxOf = (names) => names.map(n => headers.indexOf(n)).find(i => i >= 0) ?? -1;
+
+      const cSku = idxOf(["sku"]);
+      const cName = idxOf(["name", "itemname"]);
+      const cCat = idxOf(["category"]);
+      const cSub = idxOf(["subtype"]);
+      const cPrice = idxOf(["price", "priceinr"]);
+      const cColor = idxOf(["color", "colour"]);
+      const cRack = idxOf(["rack", "location"]);
+      const cOcc = idxOf(["occasions", "occasion"]);
+      const cSty = idxOf(["styles", "style"]);
+      const cAvail = idxOf(["available", "instock"]);
+      const cChecked = idxOf(["stockcheckedat", "stock_checked_at", "lastchecked"]);
+
+      const valid = [];
+      const errors = [];
+
+      for (let r = 1; r < matrix.length; r++) {
+        const cols = matrix[r];
+        const get = (idx) => (idx >= 0 && idx < cols.length ? cols[idx].trim() : "");
+        const name = get(cName);
+        const category = get(cCat).toLowerCase();
+        const price = Number(get(cPrice).replace(/[^0-9.]/g, ""));
+        const sku = get(cSku) || `${(category[0] || "P").toUpperCase()}-${Math.floor(500 + Math.random() * 499)}`;
+
+        if (!name) { errors.push(`Row ${r + 1}: Missing item name`); continue; }
+        if (!["outfit", "jewellery", "footwear", "bag"].includes(category)) {
+          errors.push(`Row ${r + 1} (${name}): Invalid category "${category}" (must be outfit, jewellery, footwear, or bag)`);
+          continue;
+        }
+        if (!Number.isFinite(price) || price <= 0) {
+          errors.push(`Row ${r + 1} (${name}): Invalid price`);
+          continue;
+        }
+
+        const splitList = (val) => val ? val.split(/[;|,]/).map(s => s.trim()).filter(Boolean) : [];
+        const availRaw = get(cAvail).toLowerCase();
+        const available = availRaw === "" ? true : ["true", "yes", "1", "available"].includes(availRaw);
+        const stockCheckedAt = get(cChecked) || todayISODate();
+
+        valid.push({
+          sku,
+          name,
+          category,
+          subtype: get(cSub) || category,
+          price,
+          color: get(cColor) || "Ivory & Gold",
+          rack: get(cRack) || "Floor Display",
+          occasions: splitList(get(cOcc)),
+          styles: splitList(get(cSty)),
+          available,
+          stockCheckedAt
+        });
+      }
+
+      parsedCsvRows = valid;
+      box.style.display = "block";
+      box.innerHTML = `
+        <div style="margin-bottom:6px;">
+          <strong style="color:var(--emerald);">✓ ${valid.length} valid row(s)</strong>
+          ${errors.length ? `• <strong style="color:var(--danger);">${errors.length} error(s)</strong>` : ""}
+        </div>
+        ${errors.map(e => `<div style="color:var(--danger);">• ${e}</div>`).join("")}
+        ${valid.slice(0, 8).map(v => `<div>• <strong>${v.sku}</strong> — ${v.name} (${v.category}, ${formatINR(v.price)}, checked ${v.stockCheckedAt})</div>`).join("")}
+        ${valid.length > 8 ? `<div style="color:var(--ink-muted);">...and ${valid.length - 8} more</div>` : ""}
+      `;
+      btn.disabled = valid.length === 0;
+    }
+
+    async function importCsvRows() {
+      if (!parsedCsvRows.length || !currentUserProfile) return;
+      const btn = document.getElementById("btn-csv-import");
+      btn.disabled = true;
+      btn.textContent = "Importing...";
+
+      try {
+        let created = 0, updated = 0;
+        for (const row of parsedCsvRows) {
+          const existing = catalog.find(p => p.sku && p.sku.toLowerCase() === row.sku.toLowerCase());
+          const payload = { ...row, storeId: currentUserProfile.storeId };
+          if (existing) {
+            await updateDoc(doc(db, "products", existing.id), payload);
+            updated++;
+          } else {
+            await addDoc(collection(db, "products"), { ...payload, createdAt: serverTimestamp() });
+            created++;
+          }
+        }
+        closeModal("csv-modal");
+        await loadStoreData();
+        runRuleBuilder("Catalog updated from CSV");
+        showToast(`CSV imported: ${created} added, ${updated} updated`);
+      } catch (err) {
+        showToast("CSV import failed: " + err.message);
+      } finally {
+        btn.textContent = "Import Valid Rows";
+      }
+    }
+
+    /* =========================================================================
+       STORE OPS, SESSIONS, OUTCOMES, TEAM & BILLING
+    ========================================================================= */
+    function renderOpsScreen() {
+      document.getElementById("sessions-list").innerHTML = storeSessions.length
+        ? storeSessions.slice(0, 12).map(s => {
+            const badgeStyle = s.outcome === "bought"
+              ? "background:var(--emerald-soft); color:var(--emerald);"
+              : (s.outcome === "not_bought" ? "background:var(--danger-soft); color:var(--danger);" : "");
+            const outcomeLabel = s.outcome === "bought"
+              ? `BOUGHT • ${formatINR(s.billAmount)}`
+              : (s.outcome === "not_bought" ? "NOT BOUGHT" : "PENDING OUTCOME");
+            return `
+              <div class="list-row">
+                <div>
+                  <strong>${s.occasion}</strong> • Target ${formatINR(s.budget)} • ${s.staffEmail}
+                  <div style="font-size:12px; color:var(--ink-muted);">
+                    ${s.outcomeReason ? `Reason: ${s.outcomeReason}` : `${(s.reactions || []).length} interaction(s) logged`}
+                  </div>
+                </div>
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span class="badge" style="${badgeStyle}">${outcomeLabel}</span>
+                  <button class="btn btn-outline" style="min-height:34px; padding:4px 10px; font-size:12px;" onclick="openOutcomeModal('${s.id}')">Record</button>
+                </div>
+              </div>
+            `;
+          }).join("")
+        : `<div style="font-size:13px; color:var(--ink-muted);">No styling sessions saved yet.</div>`;
+
+      document.getElementById("sales-list").innerHTML = storeSales.length
+        ? storeSales.slice(0, 6).map(s => `<div class="list-row"><div><strong>${s.customerName}</strong> • ${s.lookTitle}</div><strong>${formatINR(s.totalAmount)}</strong></div>`).join("")
+        : `<div style="font-size:13px; color:var(--ink-muted);">No sales recorded yet.</div>`;
+
+      document.getElementById("invoices-list").innerHTML = storeInvoices.length
+        ? storeInvoices.slice(0, 6).map(i => `<div class="list-row"><div><strong>${i.invoiceNumber}</strong> • ${i.customerName}</div><span>${formatINR(i.totalAmount)} (${i.status})</span></div>`).join("")
+        : `<div style="font-size:13px; color:var(--ink-muted);">No invoices issued yet.</div>`;
+
+      const invited = currentStore?.invites || {};
+      document.getElementById("team-list").innerHTML =
+        storeTeam.map(u => `<div class="list-row"><div><strong>${u.displayName || u.email}</strong><div style="font-size:12px; color:var(--ink-muted);">${u.email}</div></div><span class="badge">${u.role.toUpperCase()}</span></div>`).join("") +
+        Object.entries(invited).filter(([em]) => !storeTeam.some(u => u.email === em))
+          .map(([em, role]) => `<div class="list-row" style="border-style:dashed;"><div><strong>${em}</strong><div style="font-size:12px; color:var(--ink-muted);">Pending Google sign-in</div></div><span class="badge">INVITED: ${role.toUpperCase()}</span></div>`).join("");
+
+      document.getElementById("subscription-list").innerHTML = storeSubscriptions.length
+        ? storeSubscriptions.map(s => `<div class="list-row"><div><strong>${s.plan}</strong> (${s.status})</div><strong>${formatINR(s.amountInr)}</strong></div>`).join("")
+        : `<div style="font-size:13px; color:var(--ink-muted);">No subscription records yet.</div>`;
+
+      document.getElementById("payment-list").innerHTML = storePayments.length
+        ? storePayments.map(p => `<div class="list-row"><div>${p.method || "UPI/Card"} • ${p.status}</div><strong>${formatINR(p.amountInr)}</strong></div>`).join("")
+        : `<div style="font-size:13px; color:var(--ink-muted);">No payments recorded yet.</div>`;
+    }
+
+    async function inviteEmailToStore() {
+      const email = document.getElementById("invite-email-input").value.trim().toLowerCase();
+      const role = document.getElementById("invite-role-select").value;
+      if (!email || !email.includes("@")) { showToast("Enter a valid Google email"); return; }
+
+      const nextInvitedEmails = Array.from(new Set([...(currentStore.invitedEmails || []), email]));
+      const nextInvites = { ...(currentStore.invites || {}), [email]: role };
+
+      try {
+        await updateDoc(doc(db, "stores", currentStore.id), { invitedEmails: nextInvitedEmails, invites: nextInvites });
+        currentStore.invitedEmails = nextInvitedEmails;
+        currentStore.invites = nextInvites;
+        document.getElementById("invite-email-input").value = "";
+        renderOpsScreen();
+        showToast(`Invited ${email} as ${role}`);
+      } catch (err) {
+        showToast("Invite failed: " + err.message);
+      }
+    }
+
+    async function adminRecordSubscriptionAndPayment() {
+      const plan = document.getElementById("admin-plan-input").value.trim() || "Atelier Pro";
+      const amountInr = Number(document.getElementById("admin-amount-input").value) || 9999;
+      try {
+        const subRef = await addDoc(collection(db, "subscriptions"), { storeId: currentUserProfile.storeId, plan, status: "active", amountInr, updatedAt: serverTimestamp() });
+        await addDoc(collection(db, "payments"), { storeId: currentUserProfile.storeId, subscriptionId: subRef.id, amountInr, method: "Razorpay / Admin", status: "captured", paidAt: serverTimestamp() });
+        await loadStoreData();
+        showToast("Subscription & payment written by Admin");
+      } catch (err) {
+        showToast("Blocked by rules (Admin/Server only): " + err.message);
+      }
+    }
+
+    function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+    document.getElementById("budget-input").addEventListener("input", e => {
+      const val = Number(e.target.value);
+      if (val >= 5000) {
+        requestState.budget = val;
+        document.getElementById("budget-slider").value = Math.min(350000, val);
+      }
+    });
+    document.getElementById("budget-slider").addEventListener("input", e => {
+      requestState.budget = Number(e.target.value);
+      document.getElementById("budget-input").value = requestState.budget;
+    });
+    document.getElementById("custom-style-input").addEventListener("keydown", e => {
+      if (e.key === "Enter") { e.preventDefault(); addCustomStyle(); }
+    });
+    document.querySelectorAll(".modal-backdrop").forEach(b => {
+      b.addEventListener("click", e => { if (e.target === b) b.classList.remove("open"); });
+    });
+
+    Object.assign(window, {
+      signInWithGoogle, signOutUser, switchScreen, resetRequestForm, selectOccasion, setBudget,
+      toggleStyleWord, addCustomStyle, toggleColor, toggleOwned, submitRequest, handleLoveIt,
+      handleShowMore, resetShownExclusions, openNotWhatIMeantModal, toggleFeedbackReason,
+      applyFeedbackAndRegenerate, openOutcomeModal, setOutcomeChoice, saveSessionOutcome,
+      openShortlistModal, removeFromShortlist, renderCatalog, setCatalogFilter,
+      seedSampleProductsToFirestore, toggleAvailable, markStockCheckedToday, deleteCatalogItem,
+      openCatalogModal, saveCatalogItem, openCsvModal, downloadCsvTemplate, handleCsvFileSelect,
+      previewCsvText, importCsvRows, inviteEmailToStore, adminRecordSubscriptionAndPayment, closeModal
+    });
+  </script>
+</body>
+</html>

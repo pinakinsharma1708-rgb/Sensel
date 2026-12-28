@@ -1,0 +1,6 @@
+{
+  "name": "SENSEL",
+  "description": "In-store bridal and festive styling companion with fixed rule-based look curation, catalog management, session outcome tracking, and multi-store Firebase security.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

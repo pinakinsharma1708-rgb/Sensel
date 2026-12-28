@@ -1,0 +1,487 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== GLOBAL HELPERS ====================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function userEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isBoundedList(val, maxLen) {
+      return val is list && val.size() <= maxLen;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function hasUserDoc() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        userEmail() == 'pinakin.workmail@gmail.com'
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isStoreMember(storeId) {
+      return isSignedIn() && hasUserDoc() && userDoc().storeId == storeId;
+    }
+
+    function isStoreOwner(storeId) {
+      return isStoreMember(storeId) && userDoc().role in ['owner', 'admin'];
+    }
+
+    function isSameStoreDoc() {
+      return isAdmin() || (hasUserDoc() && existing().storeId == userDoc().storeId);
+    }
+
+    function storeExists(storeId) {
+      return isValidId(storeId) && exists(/databases/$(database)/documents/stores/$(storeId));
+    }
+
+    // ==================== VALIDATION BLUEPRINTS ====================
+    function isValidStore(data) {
+      return data.keys().hasAll(['name', 'invitedEmails', 'invites', 'createdAt'])
+        && data.keys().hasOnly(['name', 'city', 'invitedEmails', 'invites', 'ownerUid', 'createdAt', 'updatedAt'])
+        && isBoundedString(data.name, 1, 120)
+        && (!('city' in data) || isBoundedString(data.city, 0, 80))
+        && (!('ownerUid' in data) || isValidId(data.ownerUid))
+        && isBoundedList(data.invitedEmails, 100)
+        && (data.invitedEmails.size() == 0 || data.invitedEmails[0] is string)
+        && data.invites is map
+        && data.invites.size() <= 100
+        && data.createdAt is timestamp
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'storeId', 'createdAt', 'lastLoginAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'role', 'storeId', 'createdAt', 'lastLoginAt'])
+        && isValidId(data.uid)
+        && isBoundedString(data.email, 3, 160)
+        && isBoundedString(data.displayName, 1, 120)
+        && (!('photoURL' in data) || isBoundedString(data.photoURL, 0, 500))
+        && data.role in ['admin', 'owner', 'staff']
+        && isValidId(data.storeId)
+        && data.createdAt is timestamp
+        && data.lastLoginAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll(['storeId', 'sku', 'category', 'name', 'price', 'color', 'rack', 'occasions', 'styles', 'available', 'stockCheckedAt', 'createdAt'])
+        && data.keys().hasOnly(['storeId', 'sku', 'category', 'subtype', 'name', 'price', 'color', 'rack', 'occasions', 'styles', 'available', 'stockCheckedAt', 'photoDataUrl', 'createdAt', 'updatedAt'])
+        && isValidId(data.storeId)
+        && isBoundedString(data.sku, 1, 64)
+        && data.category in ['outfit', 'jewellery', 'footwear', 'bag']
+        && (!('subtype' in data) || isBoundedString(data.subtype, 0, 80))
+        && isBoundedString(data.name, 1, 160)
+        && data.price is number && data.price > 0 && data.price <= 100000000
+        && isBoundedString(data.color, 1, 64)
+        && isBoundedString(data.rack, 1, 120)
+        && isBoundedList(data.occasions, 20)
+        && (data.occasions.size() == 0 || data.occasions[0] is string)
+        && isBoundedList(data.styles, 20)
+        && (data.styles.size() == 0 || data.styles[0] is string)
+        && data.available is bool
+        && isBoundedString(data.stockCheckedAt, 0, 32)
+        && (!('photoDataUrl' in data) || isBoundedString(data.photoDataUrl, 0, 200000))
+        && data.createdAt is timestamp
+        && (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidOwnedMap(owned) {
+      return owned is map
+        && owned.keys().hasAll(['outfit', 'jewellery', 'footwear', 'bag'])
+        && owned.keys().hasOnly(['outfit', 'jewellery', 'footwear', 'bag'])
+        && owned.outfit is bool
+        && owned.jewellery is bool
+        && owned.footwear is bool
+        && owned.bag is bool;
+    }
+
+    function isValidSession(data) {
+      return data.keys().hasAll(['storeId', 'staffUid', 'staffEmail', 'occasion', 'budget', 'styleWords', 'useColors', 'avoidColors', 'owned', 'excludedShownCount', 'looksBuiltCount', 'failureReason', 'looksSummary', 'reactions', 'lastReaction', 'outcome', 'outcomeReason', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['storeId', 'staffUid', 'staffEmail', 'occasion', 'budget', 'styleWords', 'useColors', 'avoidColors', 'owned', 'excludedShownCount', 'looksBuiltCount', 'failureReason', 'looksSummary', 'reactions', 'lastReaction', 'outcome', 'billAmount', 'outcomeReason', 'customerName', 'outcomeRecordedAt', 'createdAt', 'updatedAt'])
+        && isValidId(data.storeId)
+        && isValidId(data.staffUid)
+        && isBoundedString(data.staffEmail, 3, 160)
+        && isBoundedString(data.occasion, 1, 80)
+        && data.budget is number && data.budget >= 0 && data.budget <= 100000000
+        && isBoundedList(data.styleWords, 30)
+        && (data.styleWords.size() == 0 || data.styleWords[0] is string)
+        && isBoundedList(data.useColors, 30)
+        && (data.useColors.size() == 0 || data.useColors[0] is string)
+        && isBoundedList(data.avoidColors, 30)
+        && (data.avoidColors.size() == 0 || data.avoidColors[0] is string)
+        && isValidOwnedMap(data.owned)
+        && data.excludedShownCount is number && data.excludedShownCount >= 0 && data.excludedShownCount <= 10000
+        && data.looksBuiltCount is number && data.looksBuiltCount >= 0 && data.looksBuiltCount <= 10
+        && isBoundedString(data.failureReason, 0, 600)
+        && isBoundedList(data.looksSummary, 10)
+        && (data.looksSummary.size() == 0 || data.looksSummary[0] is map)
+        && isBoundedList(data.reactions, 200)
+        && (data.reactions.size() == 0 || data.reactions[0] is map)
+        && isBoundedString(data.lastReaction, 0, 64)
+        && data.outcome in ['pending', 'bought', 'not_bought']
+        && (!('billAmount' in data) || data.billAmount == null || (data.billAmount is number && data.billAmount >= 0 && data.billAmount <= 100000000))
+        && isBoundedString(data.outcomeReason, 0, 300)
+        && (!('customerName' in data) || isBoundedString(data.customerName, 0, 120))
+        && (!('outcomeRecordedAt' in data) || data.outcomeRecordedAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSale(data) {
+      return data.keys().hasAll(['storeId', 'sessionId', 'staffUid', 'customerName', 'lookTitle', 'items', 'totalAmount', 'reason', 'createdAt'])
+        && data.keys().hasOnly(['storeId', 'sessionId', 'staffUid', 'customerName', 'lookTitle', 'items', 'totalAmount', 'reason', 'createdAt'])
+        && isValidId(data.storeId)
+        && isValidId(data.sessionId)
+        && isValidId(data.staffUid)
+        && isBoundedString(data.customerName, 1, 120)
+        && isBoundedString(data.lookTitle, 1, 160)
+        && isBoundedList(data.items, 20)
+        && (data.items.size() == 0 || data.items[0] is map)
+        && data.totalAmount is number && data.totalAmount > 0 && data.totalAmount <= 100000000
+        && isBoundedString(data.reason, 1, 300)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidInvoice(data) {
+      return data.keys().hasAll(['storeId', 'saleId', 'invoiceNumber', 'customerName', 'subtotal', 'gstAmount', 'totalAmount', 'status', 'createdAt'])
+        && data.keys().hasOnly(['storeId', 'saleId', 'invoiceNumber', 'customerName', 'subtotal', 'gstAmount', 'totalAmount', 'status', 'createdAt'])
+        && isValidId(data.storeId)
+        && isValidId(data.saleId)
+        && isBoundedString(data.invoiceNumber, 1, 64)
+        && isBoundedString(data.customerName, 1, 120)
+        && data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 100000000
+        && data.gstAmount is number && data.gstAmount >= 0 && data.gstAmount <= 100000000
+        && data.totalAmount is number && data.totalAmount > 0 && data.totalAmount <= 100000000
+        && data.status in ['issued', 'paid', 'void']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSubscription(data) {
+      return data.keys().hasAll(['storeId', 'plan', 'status', 'amountInr', 'updatedAt'])
+        && data.keys().hasOnly(['storeId', 'plan', 'status', 'amountInr', 'updatedAt'])
+        && isValidId(data.storeId)
+        && isBoundedString(data.plan, 1, 80)
+        && data.status in ['active', 'trial', 'past_due', 'cancelled']
+        && data.amountInr is number && data.amountInr >= 0 && data.amountInr <= 100000000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll(['storeId', 'subscriptionId', 'amountInr', 'method', 'status', 'paidAt'])
+        && data.keys().hasOnly(['storeId', 'subscriptionId', 'amountInr', 'method', 'status', 'paidAt'])
+        && isValidId(data.storeId)
+        && isValidId(data.subscriptionId)
+        && data.amountInr is number && data.amountInr > 0 && data.amountInr <= 100000000
+        && isBoundedString(data.method, 1, 80)
+        && data.status in ['captured', 'pending', 'failed', 'refunded']
+        && data.paidAt is timestamp;
+    }
+
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['email', 'createdAt'])
+        && data.keys().hasOnly(['email', 'createdAt'])
+        && isBoundedString(data.email, 3, 160)
+        && data.createdAt is timestamp;
+    }
+
+    // ==================== ADMINS ====================
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (isAdmin() || request.auth.uid == adminId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(adminId) && isValidAdmin(incoming()) && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(adminId) && isValidAdmin(incoming()) && incoming().createdAt == existing().createdAt && incoming().diff(existing()).affectedKeys().hasOnly(['email']);
+      allow delete: if isAdmin() && isValidId(adminId);
+    }
+
+    // ==================== STORES ====================
+    match /stores/{storeId} {
+      allow get: if isSignedIn() && isValidId(storeId) && (isAdmin() || isStoreMember(storeId) || (isVerified() && userEmail() in existing().invitedEmails));
+      allow list: if isSignedIn() && (isAdmin() || (hasUserDoc() && userDoc().storeId == storeId) || (isVerified() && userEmail() in existing().invitedEmails));
+
+      allow create: if isAdmin()
+        && isValidId(storeId)
+        && isValidStore(incoming())
+        && incoming().createdAt == request.time
+        && (!('ownerUid' in incoming()) || incoming().ownerUid == request.auth.uid);
+
+      allow update: if isVerified()
+        && isValidId(storeId)
+        && isValidStore(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isStoreOwner(storeId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['invitedEmails', 'invites', 'name', 'city', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(storeId);
+    }
+
+    // ==================== USERS ====================
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (
+        isAdmin()
+        || request.auth.uid == userId
+        || (hasUserDoc() && existing().storeId == userDoc().storeId)
+      );
+
+      allow list: if isSignedIn() && (
+        isAdmin()
+        || (hasUserDoc() && existing().storeId == userDoc().storeId)
+      );
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isValidUser(incoming())
+        && incoming().createdAt == request.time
+        && incoming().lastLoginAt == request.time
+        && storeExists(incoming().storeId)
+        && (
+          (isAdmin() && incoming().uid == userId)
+          || (
+            request.auth.uid == userId
+            && incoming().uid == request.auth.uid
+            && incoming().email.lower() == userEmail()
+            && incoming().role in ['owner', 'staff']
+            && userEmail() in get(/databases/$(database)/documents/stores/$(incoming().storeId)).data.invitedEmails
+            && get(/databases/$(database)/documents/stores/$(incoming().storeId)).data.invites[userEmail()] == incoming().role
+          )
+        );
+
+      // Users CANNOT change their own role, storeId, email, uid, or createdAt.
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().lastLoginAt == request.time
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'lastLoginAt', 'role', 'storeId'])
+            && storeExists(incoming().storeId)
+          )
+          || (
+            request.auth.uid == userId
+            && incoming().role == existing().role
+            && incoming().storeId == existing().storeId
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'lastLoginAt'])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // ==================== PRODUCTS ====================
+    match /products/{productId} {
+      allow get: if isSignedIn() && isValidId(productId) && isSameStoreDoc();
+      allow list: if isSignedIn() && isSameStoreDoc();
+
+      allow create: if isVerified()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().createdAt == request.time
+        && (!('updatedAt' in incoming()) || incoming().updatedAt == request.time)
+        && storeExists(incoming().storeId)
+        && (isAdmin() || isStoreMember(incoming().storeId));
+
+      allow update: if isVerified()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().storeId == existing().storeId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isAdmin() || isStoreMember(existing().storeId))
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'sku', 'category', 'subtype', 'name', 'price', 'color', 'rack',
+          'occasions', 'styles', 'available', 'stockCheckedAt', 'photoDataUrl', 'updatedAt'
+        ]);
+
+      allow delete: if isVerified()
+        && isValidId(productId)
+        && (isAdmin() || isStoreMember(existing().storeId));
+    }
+
+    // ==================== SESSIONS ====================
+    match /sessions/{sessionId} {
+      allow get: if isSignedIn() && isValidId(sessionId) && isSameStoreDoc();
+      allow list: if isSignedIn() && isSameStoreDoc();
+
+      allow create: if isVerified()
+        && isValidId(sessionId)
+        && isValidSession(incoming())
+        && incoming().staffUid == request.auth.uid
+        && incoming().staffEmail.lower() == userEmail()
+        && incoming().outcome == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && storeExists(incoming().storeId)
+        && (isAdmin() || isStoreMember(incoming().storeId));
+
+      allow update: if isVerified()
+        && isValidId(sessionId)
+        && isValidSession(incoming())
+        && incoming().storeId == existing().storeId
+        && incoming().staffUid == existing().staffUid
+        && incoming().staffEmail == existing().staffEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isStoreOwner(existing().storeId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'excludedShownCount', 'looksBuiltCount', 'failureReason', 'looksSummary',
+              'reactions', 'lastReaction', 'outcome', 'billAmount', 'outcomeReason',
+              'customerName', 'outcomeRecordedAt', 'updatedAt'
+            ])
+          )
+          || (
+            isStoreMember(existing().storeId)
+            && existing().outcome == 'pending'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'excludedShownCount', 'looksBuiltCount', 'failureReason', 'looksSummary',
+              'reactions', 'lastReaction', 'outcome', 'billAmount', 'outcomeReason',
+              'customerName', 'outcomeRecordedAt', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(sessionId);
+    }
+
+    // ==================== SALES ====================
+    match /sales/{saleId} {
+      allow get: if isSignedIn() && isValidId(saleId) && isSameStoreDoc();
+      allow list: if isSignedIn() && isSameStoreDoc();
+
+      allow create: if isVerified()
+        && isValidId(saleId)
+        && isValidSale(incoming())
+        && incoming().staffUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && storeExists(incoming().storeId)
+        && exists(/databases/$(database)/documents/sessions/$(incoming().sessionId))
+        && get(/databases/$(database)/documents/sessions/$(incoming().sessionId)).data.storeId == incoming().storeId
+        && (isAdmin() || isStoreMember(incoming().storeId));
+
+      allow update: if isAdmin()
+        && isValidId(saleId)
+        && isValidSale(incoming())
+        && incoming().storeId == existing().storeId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['customerName', 'reason', 'totalAmount']);
+
+      allow delete: if isAdmin() && isValidId(saleId);
+    }
+
+    // ==================== INVOICES ====================
+    match /invoices/{invoiceId} {
+      allow get: if isSignedIn() && isValidId(invoiceId) && isSameStoreDoc();
+      allow list: if isSignedIn() && isSameStoreDoc();
+
+      allow create: if isVerified()
+        && isValidId(invoiceId)
+        && isValidInvoice(incoming())
+        && incoming().createdAt == request.time
+        && storeExists(incoming().storeId)
+        && exists(/databases/$(database)/documents/sales/$(incoming().saleId))
+        && get(/databases/$(database)/documents/sales/$(incoming().saleId)).data.storeId == incoming().storeId
+        && (isAdmin() || isStoreMember(incoming().storeId));
+
+      allow update: if isAdmin()
+        && isValidId(invoiceId)
+        && isValidInvoice(incoming())
+        && incoming().storeId == existing().storeId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'customerName']);
+
+      allow delete: if isAdmin() && isValidId(invoiceId);
+    }
+
+    // ==================== SUBSCRIPTIONS (ADMIN WRITE-ONLY) ====================
+    match /subscriptions/{subId} {
+      allow get: if isSignedIn() && isValidId(subId) && isSameStoreDoc();
+      allow list: if isSignedIn() && isSameStoreDoc();
+
+      allow create: if isAdmin()
+        && isValidId(subId)
+        && isValidSubscription(incoming())
+        && storeExists(incoming().storeId)
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(subId)
+        && isValidSubscription(incoming())
+        && incoming().storeId == existing().storeId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['plan', 'status', 'amountInr', 'updatedAt']);
+
+      allow delete: if isAdmin() && isValidId(subId);
+    }
+
+    // ==================== PAYMENTS (ADMIN WRITE-ONLY) ====================
+    match /payments/{paymentId} {
+      allow get: if isSignedIn() && isValidId(paymentId) && isSameStoreDoc();
+      allow list: if isSignedIn() && isSameStoreDoc();
+
+      allow create: if isAdmin()
+        && isValidId(paymentId)
+        && isValidPayment(incoming())
+        && storeExists(incoming().storeId)
+        && exists(/databases/$(database)/documents/subscriptions/$(incoming().subscriptionId))
+        && get(/databases/$(database)/documents/subscriptions/$(incoming().subscriptionId)).data.storeId == incoming().storeId
+        && incoming().paidAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(paymentId)
+        && isValidPayment(incoming())
+        && incoming().storeId == existing().storeId
+        && incoming().subscriptionId == existing().subscriptionId
+        && incoming().paidAt == existing().paidAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'method']);
+
+      allow delete: if isAdmin() && isValidId(paymentId);
+    }
+  }
+}

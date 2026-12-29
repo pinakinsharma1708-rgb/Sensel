@@ -154,6 +154,7 @@ export interface ProductRecord {
   available: boolean;
   approved?: boolean;
   isSample?: boolean;
+  lastConfirmedAt?: unknown;
   createdAt?: unknown;
   updatedAt?: unknown;
 }

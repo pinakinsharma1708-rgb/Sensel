@@ -186,9 +186,53 @@ function mapProductDoc(id: string, data: Record<string, unknown>): ProductRecord
     available: Boolean(data.available),
     approved: Boolean(data.approved),
     isSample: Boolean(data.isSample),
+    lastConfirmedAt: data.lastConfirmedAt,
     createdAt: data.createdAt,
     updatedAt: data.updatedAt,
   };
+}
+
+export const PRODUCT_CONFIRM_DAYS = 14;
+export const PRODUCT_CONFIRM_MS = PRODUCT_CONFIRM_DAYS * 24 * 60 * 60 * 1000;
+
+export interface ProductConfirmationInfo {
+  confirmedMs: number;
+  ageDays: number;
+  daysLeft: number;
+  isStale: boolean;
+  isExpiringSoon: boolean;
+}
+
+export function getProductConfirmationInfo(
+  p: Pick<ProductRecord, 'ownerUid' | 'isSample' | 'lastConfirmedAt' | 'updatedAt' | 'createdAt'>,
+  nowMs = Date.now(),
+): ProductConfirmationInfo {
+  const confirmedMs =
+    getTimeMs(p.lastConfirmedAt) || getTimeMs(p.updatedAt) || getTimeMs(p.createdAt);
+  if (!p.ownerUid || p.isSample) {
+    return {
+      confirmedMs,
+      ageDays: 0,
+      daysLeft: PRODUCT_CONFIRM_DAYS,
+      isStale: false,
+      isExpiringSoon: false,
+    };
+  }
+  if (!confirmedMs) {
+    return {
+      confirmedMs: 0,
+      ageDays: PRODUCT_CONFIRM_DAYS + 1,
+      daysLeft: 0,
+      isStale: true,
+      isExpiringSoon: false,
+    };
+  }
+  const elapsedMs = Math.max(0, nowMs - confirmedMs);
+  const ageDays = Math.floor(elapsedMs / (24 * 60 * 60 * 1000));
+  const isStale = elapsedMs > PRODUCT_CONFIRM_MS;
+  const daysLeft = isStale ? 0 : Math.max(0, Math.ceil((PRODUCT_CONFIRM_MS - elapsedMs) / (24 * 60 * 60 * 1000)));
+  const isExpiringSoon = !isStale && daysLeft <= 3;
+  return { confirmedMs, ageDays, daysLeft, isStale, isExpiringSoon };
 }
 
 // Public read for shoppers (strictly matches rules: approved == true && available/active == true)
@@ -317,6 +361,7 @@ export async function saveProductDoc(
     } else {
       await setDoc(doc(db, 'products', id), {
         ...payload,
+        lastConfirmedAt: serverTimestamp(),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -398,6 +443,7 @@ export async function importProductsBatch(
           ...row,
           approved: true,
           ownerUid: row.ownerUid || '',
+          lastConfirmedAt: serverTimestamp(),
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
@@ -736,6 +782,7 @@ export async function saveShopkeeperProduct(
         occasions: payload.occasions,
         styles: payload.styles,
         available: payload.available,
+        ...(payload.available ? { lastConfirmedAt: serverTimestamp() } : {}),
         updatedAt: serverTimestamp(),
       });
     } else {
@@ -745,6 +792,7 @@ export async function saveShopkeeperProduct(
         ownerUid: user.uid,
         approved: false, // Must be approved by Admin before shoppers see it
         isSample: false,
+        lastConfirmedAt: serverTimestamp(),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -756,6 +804,64 @@ export async function saveShopkeeperProduct(
       existingProduct ? OperationType.UPDATE : OperationType.CREATE,
       path,
     );
+  }
+}
+
+export async function markProductSoldOutShopkeeper(productId: string): Promise<void> {
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified) {
+    throw new Error('Verified Google sign-in required.');
+  }
+  try {
+    await updateDoc(doc(db, 'products', productId), {
+      available: false,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `products/${productId}`);
+  }
+}
+
+export async function confirmProductAvailableShopkeeper(productId: string): Promise<void> {
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified) {
+    throw new Error('Verified Google sign-in required.');
+  }
+  try {
+    await updateDoc(doc(db, 'products', productId), {
+      available: true,
+      lastConfirmedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `products/${productId}`);
+  }
+}
+
+export async function confirmAllProductsAvailableShopkeeper(productIds: string[]): Promise<number> {
+  const user = auth.currentUser;
+  if (!user || !user.emailVerified) {
+    throw new Error('Verified Google sign-in required.');
+  }
+  const uniqueIds = Array.from(new Set(productIds.filter(Boolean)));
+  if (uniqueIds.length === 0) return 0;
+  try {
+    let count = 0;
+    for (let i = 0; i < uniqueIds.length; i += 400) {
+      const batch = writeBatch(db);
+      for (const pid of uniqueIds.slice(i, i + 400)) {
+        batch.update(doc(db, 'products', pid), {
+          available: true,
+          lastConfirmedAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        count += 1;
+      }
+      await batch.commit();
+    }
+    return count;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, 'products');
   }
 }
 

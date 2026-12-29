@@ -35,6 +35,7 @@ import {
   fetchPublicAffiliateProducts,
   fetchPublicCatalog,
   fetchUserRoleFromServer,
+  getProductConfirmationInfo,
   recordAffiliateClick,
   recordAnalyticsEvent,
   signInWithGoogle,

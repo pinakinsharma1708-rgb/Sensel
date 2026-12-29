@@ -116,7 +116,7 @@ service cloud.firestore {
           'sku', 'sourceType', 'shopId', 'ownerUid', 'shopName', 'area', 'delivers',
           'sellerName', 'productUrl', 'isAffiliate', 'category', 'subtype', 'name',
           'price', 'color', 'occasions', 'styles', 'available', 'approved',
-          'isSample', 'createdAt', 'updatedAt'
+          'isSample', 'lastConfirmedAt', 'createdAt', 'updatedAt'
         ])
         && isBoundedString(data.sku, 1, 64)
         && data.sourceType in ['local_shop', 'online']
@@ -135,6 +135,7 @@ service cloud.firestore {
         && data.available is bool
         && data.approved is bool
         && (!('isSample' in data) || data.isSample is bool)
+        && (!('lastConfirmedAt' in data) || data.lastConfirmedAt is timestamp)
         && data.createdAt is timestamp
         && (!('updatedAt' in data) || data.updatedAt is timestamp)
         && (
@@ -353,6 +354,7 @@ service cloud.firestore {
         && isValidProduct(incoming())
         && incoming().createdAt == request.time
         && (!('updatedAt' in incoming()) || incoming().updatedAt == request.time)
+        && (!('lastConfirmedAt' in incoming()) || incoming().lastConfirmedAt == request.time)
         && (
           isAdmin()
           || (
@@ -369,13 +371,17 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
+          !incoming().diff(existing()).affectedKeys().hasAny(['lastConfirmedAt'])
+          || incoming().lastConfirmedAt == request.time
+        )
+        && (
           (
             isAdmin()
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'sku', 'sourceType', 'shopId', 'ownerUid', 'shopName', 'area', 'delivers',
               'sellerName', 'productUrl', 'isAffiliate', 'category', 'subtype', 'name',
               'price', 'color', 'occasions', 'styles', 'available', 'approved',
-              'isSample', 'updatedAt'
+              'isSample', 'lastConfirmedAt', 'updatedAt'
             ])
           )
           || (
@@ -388,7 +394,7 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'sku', 'sourceType', 'shopName', 'area', 'delivers',
               'sellerName', 'productUrl', 'isAffiliate', 'category', 'subtype', 'name',
-              'price', 'color', 'occasions', 'styles', 'available', 'updatedAt'
+              'price', 'color', 'occasions', 'styles', 'available', 'lastConfirmedAt', 'updatedAt'
             ])
           )
         );

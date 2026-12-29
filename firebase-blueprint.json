@@ -48,6 +48,7 @@
         "available": { "type": "boolean" },
         "approved": { "type": "boolean" },
         "isSample": { "type": "boolean" },
+        "lastConfirmedAt": { "type": "string", "format": "date-time" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },

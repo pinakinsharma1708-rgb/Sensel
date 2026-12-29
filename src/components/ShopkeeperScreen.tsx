@@ -9,11 +9,16 @@ import {
   STYLE_WORDS,
 } from '../data/marketplaceData';
 import {
+  PRODUCT_CONFIRM_DAYS,
+  confirmAllProductsAvailableShopkeeper,
+  confirmProductAvailableShopkeeper,
   fetchMyShopOrders,
   fetchMyShopPayments,
   fetchMyShopProducts,
   fetchMyShops,
+  getProductConfirmationInfo,
   getTimeMs,
+  markProductSoldOutShopkeeper,
   saveShopkeeperProduct,
   signInWithGoogle,
   signOutUser,
@@ -45,6 +50,7 @@ import type {
   ShopkeeperTab,
 } from '../types';
 import { getStatusColor, getStatusLabel } from './RequestItemModal';
+import { ShopkeeperBulkUpload } from './ShopkeeperBulkUpload';
 
 interface ShopkeeperScreenProps {
   user: User | null;
@@ -122,7 +128,9 @@ export function ShopkeeperScreen({
   const [shops, setShops] = useState<SellerRecord[]>([]);
   const [selectedShopId, setSelectedShopId] = useState<string>('');
   const [internalTab, setInternalTab] = useState<ShopkeeperTab>('overview');
-  const [productSubTab, setProductSubTab] = useState<'list' | 'form'>('list');
+  const [productSubTab, setProductSubTab] = useState<'list' | 'form' | 'bulk'>('list');
+  const [busyProductId, setBusyProductId] = useState<string>('');
+  const [confirmingAll, setConfirmingAll] = useState(false);
   const tab = activeTab ?? internalTab;
   const setTab = (next: ShopkeeperTab) => {
     setInternalTab(next);
@@ -807,7 +815,26 @@ export function ShopkeeperScreen({
                 >
                   {editingProduct ? 'Edit product' : 'Add product'}
                 </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={productSubTab === 'bulk'}
+                  className={`subtab-btn ${productSubTab === 'bulk' ? 'active' : ''}`}
+                  onClick={() => setProductSubTab('bulk')}
+                >
+                  Bulk photo upload
+                </button>
               </div>
+
+              {productSubTab === 'bulk' && (
+                <ShopkeeperBulkUpload
+                  user={user}
+                  shop={activeShop}
+                  existingProductCount={products.length}
+                  onSavedAny={loadShopkeeperData}
+                  onNotify={onNotify}
+                />
+              )}
 
               {productSubTab === 'form' && (
               <form className="panel" style={{ maxWidth: 760 }} onSubmit={handleSaveProduct}>
@@ -1021,29 +1048,140 @@ export function ShopkeeperScreen({
               </form>
               )}
 
-              {productSubTab === 'list' && (
+              {productSubTab === 'list' && (() => {
+                const nowMs = Date.now();
+                const staleAvailableIds = products
+                  .filter((p) => p.available && getProductConfirmationInfo(p, nowMs).isStale)
+                  .map((p) => p.id);
+                const expiringIds = products
+                  .filter((p) => p.available && getProductConfirmationInfo(p, nowMs).isExpiringSoon)
+                  .map((p) => p.id);
+                const handleToggleSoldOut = async (prod: ProductRecord) => {
+                  setBusyProductId(prod.id);
+                  setErrorMsg('');
+                  try {
+                    if (prod.available) {
+                      await markProductSoldOutShopkeeper(prod.id);
+                      onNotify(`Marked "${prod.name}" as sold out`);
+                    } else {
+                      await confirmProductAvailableShopkeeper(prod.id);
+                      onNotify(`"${prod.name}" marked in stock and confirmed for ${PRODUCT_CONFIRM_DAYS} days`);
+                    }
+                    await loadShopkeeperData();
+                  } catch (err) {
+                    setErrorMsg(err instanceof Error ? err.message : 'Could not update product status.');
+                  } finally {
+                    setBusyProductId('');
+                  }
+                };
+                const handleConfirmOne = async (prod: ProductRecord) => {
+                  setBusyProductId(prod.id);
+                  setErrorMsg('');
+                  try {
+                    await confirmProductAvailableShopkeeper(prod.id);
+                    onNotify(`Confirmed "${prod.name}" for another ${PRODUCT_CONFIRM_DAYS} days`);
+                    await loadShopkeeperData();
+                  } catch (err) {
+                    setErrorMsg(err instanceof Error ? err.message : 'Could not confirm product.');
+                  } finally {
+                    setBusyProductId('');
+                  }
+                };
+                const handleConfirmAll = async () => {
+                  const targetIds = Array.from(new Set([...staleAvailableIds, ...expiringIds]));
+                  if (targetIds.length === 0) return;
+                  setConfirmingAll(true);
+                  setErrorMsg('');
+                  try {
+                    const count = await confirmAllProductsAvailableShopkeeper(targetIds);
+                    onNotify(`Confirmed ${count} product(s) for another ${PRODUCT_CONFIRM_DAYS} days`);
+                    await loadShopkeeperData();
+                  } catch (err) {
+                    setErrorMsg(err instanceof Error ? err.message : 'Could not confirm products.');
+                  } finally {
+                    setConfirmingAll(false);
+                  }
+                };
+
+                return (
               <div className="panel">
-                <div className="field-head">
-                  <h3 className="field-title">My products</h3>
+                <div className="field-head" style={{ flexWrap: 'wrap', gap: 8 }}>
+                  <div>
+                    <h3 className="field-title">My products</h3>
+                    <div className="field-hint">
+                      Products not confirmed in {PRODUCT_CONFIRM_DAYS} days are hidden from shoppers until confirmed.
+                    </div>
+                  </div>
                   <span className="field-hint">{products.length} item(s)</span>
                 </div>
+
+                {(staleAvailableIds.length > 0 || expiringIds.length > 0) && (
+                  <div
+                    className="notice-line"
+                    style={{
+                      marginBottom: 14,
+                      background: 'var(--gold-soft)',
+                      color: '#5c4313',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: 10,
+                      fontSize: 13.5,
+                    }}
+                  >
+                    <span>
+                      {staleAvailableIds.length > 0 && (
+                        <>
+                          <strong>{staleAvailableIds.length} product(s) hidden</strong> because they
+                          have not been confirmed in {PRODUCT_CONFIRM_DAYS} days.{' '}
+                        </>
+                      )}
+                      {expiringIds.length > 0 && (
+                        <>{expiringIds.length} product(s) need confirmation within 3 days.</>
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={confirmingAll}
+                      style={{ minHeight: 34, padding: '4px 12px', fontSize: 12.5 }}
+                      onClick={() => void handleConfirmAll()}
+                    >
+                      {confirmingAll ? 'Confirming…' : 'Confirm all available'}
+                    </button>
+                  </div>
+                )}
+
                 {products.length === 0 ? (
                   <div className="empty-state" style={{ border: 'none', padding: '24px 12px' }}>
                     <h4 className="empty-state-title" style={{ fontSize: 20 }}>No products added yet</h4>
                     <p className="empty-state-desc">
-                      Add your first product so it can be reviewed and matched into shopper looks.
+                      Add your first product manually or upload up to 30 photos at once.
                     </p>
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      onClick={() => setProductSubTab('form')}
-                    >
-                      Add product
-                    </button>
+                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={() => setProductSubTab('bulk')}
+                      >
+                        Bulk photo upload
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-outline"
+                        onClick={() => setProductSubTab('form')}
+                      >
+                        Add single product
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    {products.map((p) => (
+                    {products.map((p) => {
+                      const info = getProductConfirmationInfo(p, nowMs);
+                      const isBusy = busyProductId === p.id || confirmingAll;
+                      return (
                       <div
                         key={p.id}
                         style={{
@@ -1066,12 +1204,59 @@ export function ShopkeeperScreen({
                           <strong style={{ color: p.approved ? 'var(--emerald)' : 'var(--gold)' }}>
                             {p.approved ? 'Approved' : 'Pending approval'}
                           </strong>{' '}
-                          · {p.available ? 'Available' : 'Hidden'}
+                          ·{' '}
+                          <strong style={{ color: p.available ? 'var(--ink)' : 'var(--danger)' }}>
+                            {p.available ? 'In stock' : 'Sold out'}
+                          </strong>
+                          {p.available && info.isStale && (
+                            <>
+                              {' · '}
+                              <strong style={{ color: 'var(--danger)' }}>
+                                Hidden (not confirmed in {PRODUCT_CONFIRM_DAYS} days)
+                              </strong>
+                            </>
+                          )}
+                          {p.available && !info.isStale && (
+                            <>
+                              {' · '}
+                              <span style={{ color: info.isExpiringSoon ? 'var(--gold)' : 'var(--ink-muted)' }}>
+                                {info.ageDays === 0
+                                  ? 'Confirmed today'
+                                  : `Confirmed ${info.ageDays}d ago`}
+                                {info.isExpiringSoon ? ` (${info.daysLeft}d left)` : ''}
+                              </span>
+                            </>
+                          )}
                         </div>
-                        <div>
+                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 2 }}>
+                          <button
+                            type="button"
+                            className={p.available ? 'btn btn-soft' : 'btn btn-primary'}
+                            disabled={isBusy}
+                            style={{ minHeight: 34, padding: '4px 12px', fontSize: 12.5 }}
+                            onClick={() => void handleToggleSoldOut(p)}
+                          >
+                            {isBusy
+                              ? 'Updating…'
+                              : p.available
+                                ? 'Sold out'
+                                : 'Mark in stock'}
+                          </button>
+                          {p.available && (info.isStale || info.isExpiringSoon || info.ageDays > 0) && (
+                            <button
+                              type="button"
+                              className="btn btn-outline"
+                              disabled={isBusy}
+                              style={{ minHeight: 34, padding: '4px 12px', fontSize: 12.5 }}
+                              onClick={() => void handleConfirmOne(p)}
+                            >
+                              Confirm available
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="btn btn-outline"
+                            disabled={isBusy}
                             style={{ minHeight: 34, padding: '4px 10px', fontSize: 12.5 }}
                             onClick={() => {
                               setEditingProduct(p);
@@ -1104,11 +1289,13 @@ export function ShopkeeperScreen({
                           </button>
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
-              )}
+                );
+              })()}
             </div>
           )}
 

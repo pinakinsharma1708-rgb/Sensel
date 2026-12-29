@@ -20,6 +20,7 @@ import {
   fetchAllItemRequestsAdmin,
   fetchAllPaymentsAdmin,
   fetchAnalyticsSummaryAdmin,
+  getProductConfirmationInfo,
   getTimeMs,
   importProductsBatch,
   savePaymentAdmin,
@@ -1279,6 +1280,18 @@ export function AdminScreen({
                         {p.sourceType === 'local_shop'
                           ? `Local shop · ${p.shopName} · ${p.area} · Delivers: ${p.delivers ? 'Yes' : 'No'}`
                           : `Online · ${p.sellerName || p.shopName}${p.isAffiliate ? ' · Affiliate link' : ''}`}
+                        {!p.available && (
+                          <>
+                            {' · '}
+                            <strong style={{ color: 'var(--danger)' }}>Sold out</strong>
+                          </>
+                        )}
+                        {p.available && p.ownerUid && getProductConfirmationInfo(p).isStale && (
+                          <>
+                            {' · '}
+                            <strong style={{ color: 'var(--danger)' }}>Hidden (unconfirmed &gt;14d)</strong>
+                          </>
+                        )}
                         {safeUrl && (
                           <>
                             {' · '}

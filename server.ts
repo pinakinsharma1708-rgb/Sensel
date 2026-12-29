@@ -681,7 +681,14 @@ async function startServer(): Promise<void> {
     },
   );
 
-  app.use(express.json({ limit: '64kb' }));
+  const globalJsonParser = express.json({ limit: '64kb' });
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.path === '/api/shopkeeper/analyze-photo') {
+      next();
+      return;
+    }
+    globalJsonParser(req, res, next);
+  });
 
   app.get('/api/auth/role', async (req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -1442,8 +1449,11 @@ async function startServer(): Promise<void> {
     integerValue?: string;
     doubleValue?: number;
     booleanValue?: boolean;
+    timestampValue?: string;
     arrayValue?: { values?: FirestoreFieldValue[] };
   }
+
+  const PRODUCT_CONFIRM_MS = 14 * 24 * 60 * 60 * 1000;
 
   function fsStr(fields: Record<string, FirestoreFieldValue> | undefined, k: string): string {
     return fields?.[k]?.stringValue?.trim() || '';
@@ -1459,6 +1469,13 @@ async function startServer(): Promise<void> {
     if (typeof v.doubleValue === 'number') return v.doubleValue;
     if (typeof v.integerValue === 'string') return Number(v.integerValue) || 0;
     return 0;
+  }
+
+  function fsTimeMs(fields: Record<string, FirestoreFieldValue> | undefined, k: string): number {
+    const raw = fields?.[k]?.timestampValue;
+    if (!raw) return 0;
+    const ms = Date.parse(raw);
+    return Number.isNaN(ms) ? 0 : ms;
   }
 
   function fsArr(fields: Record<string, FirestoreFieldValue> | undefined, k: string): string[] {
@@ -1539,6 +1556,15 @@ async function startServer(): Promise<void> {
           const color = fsStr(f, 'color');
           const price = fsNum(f, 'price');
           if (!name || price <= 0) continue;
+          const ownerUid = fsStr(f, 'ownerUid');
+          const isSample = fsBool(f, 'isSample');
+          if (ownerUid && !isSample) {
+            const confirmedMs =
+              fsTimeMs(f, 'lastConfirmedAt') ||
+              fsTimeMs(f, 'updatedAt') ||
+              fsTimeMs(f, 'createdAt');
+            if (!confirmedMs || now - confirmedMs > PRODUCT_CONFIRM_MS) continue;
+          }
           const sourceType = fsStr(f, 'sourceType');
           const shop = fsStr(f, 'shopName') || fsStr(f, 'sellerName');
           const area = fsStr(f, 'area');
@@ -1783,6 +1809,282 @@ async function startServer(): Promise<void> {
       });
     }
   });
+
+  // ==================== SHOPKEEPER BULK PHOTO AI SUGGESTIONS (FREE TIER) ====================
+  const PHOTO_ALLOWED_MIMES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+  type AllowedPhotoMime = (typeof PHOTO_ALLOWED_MIMES)[number];
+  const PHOTO_MAX_BYTES = 1_200_000;
+  const PHOTO_DAILY_LIMIT = 60;
+  const PHOTO_BURST_MAX = 10;
+  const PHOTO_BURST_WINDOW_MS = 10_000;
+  const PHOTO_ALLOWED_CATEGORIES = ['outfit', 'jewellery', 'footwear', 'bag'] as const;
+
+  const photoDailyCounts = new Map<string, number>();
+  const photoBurstTimes = new Map<string, number[]>();
+
+  setInterval(() => {
+    const todayPrefix = `${getChatUtcDate()}:`;
+    for (const key of photoDailyCounts.keys()) {
+      if (!key.startsWith(todayPrefix)) photoDailyCounts.delete(key);
+    }
+    const cutoff = Date.now() - PHOTO_BURST_WINDOW_MS;
+    for (const [uid, times] of photoBurstTimes.entries()) {
+      const kept = times.filter((t) => t > cutoff);
+      if (kept.length === 0) photoBurstTimes.delete(uid);
+      else photoBurstTimes.set(uid, kept);
+    }
+  }, 15 * 60 * 1000).unref();
+
+  function hasValidImageMagicBytes(buf: Buffer, mime: AllowedPhotoMime): boolean {
+    if (buf.length < 12) return false;
+    if (mime === 'image/jpeg') {
+      return buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+    }
+    if (mime === 'image/png') {
+      return (
+        buf[0] === 0x89 &&
+        buf[1] === 0x50 &&
+        buf[2] === 0x4e &&
+        buf[3] === 0x47 &&
+        buf[4] === 0x0d &&
+        buf[5] === 0x0a &&
+        buf[6] === 0x1a &&
+        buf[7] === 0x0a
+      );
+    }
+    if (mime === 'image/webp') {
+      return (
+        buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+        buf.subarray(8, 12).toString('ascii') === 'WEBP'
+      );
+    }
+    return false;
+  }
+
+  function sanitizePhotoSuggestion(raw: unknown): {
+    title: string;
+    category: (typeof PHOTO_ALLOWED_CATEGORIES)[number];
+    subtype: string;
+    color: string;
+    styles: string[];
+    occasions: string[];
+  } {
+    const obj = (raw && typeof raw === 'object' && !Array.isArray(raw)
+      ? raw
+      : {}) as Record<string, unknown>;
+    const rawCat = typeof obj.category === 'string' ? obj.category.trim().toLowerCase() : '';
+    const category = (PHOTO_ALLOWED_CATEGORIES as readonly string[]).includes(rawCat)
+      ? (rawCat as (typeof PHOTO_ALLOWED_CATEGORIES)[number])
+      : 'outfit';
+    const rawColor = typeof obj.color === 'string' ? obj.color.trim() : '';
+    const color = CHAT_COLORS.includes(rawColor) ? rawColor : CHAT_COLORS[0];
+    const styles = Array.isArray(obj.styles)
+      ? Array.from(
+          new Set(
+            obj.styles
+              .filter((s): s is string => typeof s === 'string' && CHAT_STYLES.includes(s.trim()))
+              .map((s) => s.trim()),
+          ),
+        ).slice(0, 3)
+      : [];
+    const occasions = Array.isArray(obj.occasions)
+      ? Array.from(
+          new Set(
+            obj.occasions
+              .filter((o): o is string => typeof o === 'string' && CHAT_OCCASIONS.includes(o.trim()))
+              .map((o) => o.trim()),
+          ),
+        ).slice(0, 3)
+      : [];
+    const title =
+      typeof obj.title === 'string' ? obj.title.trim().replace(/\s+/g, ' ').slice(0, 120) : '';
+    const subtype =
+      typeof obj.subtype === 'string' ? obj.subtype.trim().replace(/\s+/g, ' ').slice(0, 60) : '';
+    return {
+      title,
+      category,
+      subtype,
+      color,
+      styles: styles.length > 0 ? styles : [CHAT_STYLES[0]],
+      occasions: occasions.length > 0 ? occasions : ['Wedding / Pheras'],
+    };
+  }
+
+  app.post(
+    '/api/shopkeeper/analyze-photo',
+    express.json({ limit: '2mb' }),
+    async (req: Request, res: Response) => {
+      res.setHeader('Cache-Control', 'no-store');
+      const caller = await verifyCaller(req);
+      if (!caller) {
+        res.status(401).json({ aiAvailable: false, error: 'Unauthorized' });
+        return;
+      }
+      if (!caller.emailVerified) {
+        res.status(403).json({ aiAvailable: false, error: 'Verified Google account required.' });
+        return;
+      }
+
+      const body = (req.body || {}) as {
+        shopId?: unknown;
+        mimeType?: unknown;
+        imageBase64?: unknown;
+      };
+      const shopId = typeof body.shopId === 'string' ? body.shopId.trim() : '';
+      if (!isValidShopId(shopId)) {
+        res.status(400).json({ aiAvailable: false, error: 'Valid shopId is required.' });
+        return;
+      }
+
+      if (caller.role !== 'admin') {
+        const shopCheck = await fetchShopViaCallerToken(caller.idToken, shopId);
+        if (!shopCheck.ok) {
+          res.status(shopCheck.status).json({ aiAvailable: false, error: shopCheck.error });
+          return;
+        }
+        if (shopCheck.shop.ownerUid !== caller.uid || !shopCheck.shop.approved) {
+          res.status(403).json({
+            aiAvailable: false,
+            error: 'Only approved shop owners can use bulk photo suggestions.',
+          });
+          return;
+        }
+      }
+
+      const mimeTypeRaw = typeof body.mimeType === 'string' ? body.mimeType.trim().toLowerCase() : '';
+      if (!(PHOTO_ALLOWED_MIMES as readonly string[]).includes(mimeTypeRaw)) {
+        res.status(400).json({
+          aiAvailable: false,
+          error: 'Only JPEG, PNG, or WebP photos are supported.',
+        });
+        return;
+      }
+      const mimeType = mimeTypeRaw as AllowedPhotoMime;
+
+      const rawImg = typeof body.imageBase64 === 'string' ? body.imageBase64.trim() : '';
+      const prefix = `data:${mimeType};base64,`;
+      const base64Data = rawImg.startsWith(prefix) ? rawImg.slice(prefix.length) : rawImg;
+      if (!base64Data || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64Data)) {
+        res.status(400).json({ aiAvailable: false, error: 'Invalid image payload.' });
+        return;
+      }
+      const buf = Buffer.from(base64Data, 'base64');
+      if (buf.length === 0 || buf.length > PHOTO_MAX_BYTES) {
+        res.status(400).json({ aiAvailable: false, error: 'Image is too large (max 1.2 MB).' });
+        return;
+      }
+      if (!hasValidImageMagicBytes(buf, mimeType)) {
+        res.status(400).json({ aiAvailable: false, error: 'Image content does not match file type.' });
+        return;
+      }
+
+      const now = Date.now();
+      const burstWindow = (photoBurstTimes.get(caller.uid) || []).filter(
+        (t) => now - t < PHOTO_BURST_WINDOW_MS,
+      );
+      if (burstWindow.length >= PHOTO_BURST_MAX) {
+        res.status(429).json({
+          aiAvailable: false,
+          error: 'rate_limited',
+          message: 'Please wait a moment before analyzing more photos.',
+        });
+        return;
+      }
+
+      const day = getChatUtcDate();
+      const dailyKey = `${day}:${caller.uid}`;
+      const usedToday = photoDailyCounts.get(dailyKey) || 0;
+      if (usedToday >= PHOTO_DAILY_LIMIT) {
+        res.status(429).json({
+          aiAvailable: false,
+          remainingToday: 0,
+          error: 'daily_limit',
+        });
+        return;
+      }
+
+      const ai = getGeminiClient();
+      if (!ai) {
+        res.status(503).json({
+          aiAvailable: false,
+          remainingToday: Math.max(0, PHOTO_DAILY_LIMIT - usedToday),
+          error: 'not_configured',
+        });
+        return;
+      }
+
+      burstWindow.push(now);
+      photoBurstTimes.set(caller.uid, burstWindow);
+      photoDailyCounts.set(dailyKey, usedToday + 1);
+      const remainingToday = Math.max(0, PHOTO_DAILY_LIMIT - (usedToday + 1));
+
+      try {
+        const systemInstruction = [
+          'You help Indian wedding and festive fashion shopkeepers draft catalog listings from a single product photo.',
+          'ONLY suggest: title (short descriptive product name), category, subtype (e.g. Lehenga, Saree, Sherwani, Kurta, Choker, Jhumka, Jutti, Potli, Clutch), dominant color, 1-3 styles, and 1-3 occasions.',
+          'NEVER guess, mention, or include price, rupee figures, MRP, discount, stock, availability, quantity, SKU, or brand names in the title or subtype.',
+          'If the photo is unclear or not a fashion item, still pick the closest category/colour and keep the title short and neutral so the shopkeeper can edit it.',
+          `ALLOWED category values: ${PHOTO_ALLOWED_CATEGORIES.join(', ')}`,
+          `ALLOWED color values: ${CHAT_COLORS.join(', ')}`,
+          `ALLOWED styles values: ${CHAT_STYLES.join(', ')}`,
+          `ALLOWED occasions values: ${CHAT_OCCASIONS.join(', ')}`,
+        ].join('\n');
+
+        const interaction = await ai.interactions.create({
+          model: 'gemini-helium',
+          system_instruction: systemInstruction,
+          generation_config: { thinking_level: 'minimal' },
+          store: false,
+          input: [
+            {
+              type: 'image',
+              mime_type: mimeType,
+              data: base64Data,
+            },
+            {
+              type: 'text',
+              text: 'Describe this product photo using only the allowed JSON fields. Do not guess price or stock.',
+            },
+          ],
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                title: { type: 'string' },
+                category: { type: 'string' },
+                subtype: { type: 'string' },
+                color: { type: 'string' },
+                styles: { type: 'array', items: { type: 'string' } },
+                occasions: { type: 'array', items: { type: 'string' } },
+              },
+              required: ['title', 'category', 'subtype', 'color', 'styles', 'occasions'],
+            },
+          },
+        });
+
+        const rawText = (interaction.output_text || '').trim();
+        const parsed = JSON.parse(rawText) as unknown;
+        res.status(200).json({
+          aiAvailable: true,
+          remainingToday,
+          suggestion: sanitizePhotoSuggestion(parsed),
+        });
+      } catch (err: unknown) {
+        const statusVal =
+          typeof err === 'object' && err !== null && 'status' in err
+            ? Number((err as { status?: unknown }).status)
+            : 500;
+        const isQuota = statusVal === 429;
+        res.status(isQuota ? 429 : 503).json({
+          aiAvailable: false,
+          remainingToday,
+          error: isQuota ? 'quota_reached' : 'upstream_error',
+        });
+      }
+    },
+  );
 
   app.all('/api/*', (_req: Request, res: Response) => {
     res.status(404).json({ error: 'Not found' });

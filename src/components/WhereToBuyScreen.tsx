@@ -21,7 +21,6 @@ interface WhereToBuyScreenProps {
   occasion: string;
   area: string;
   missingSharedIds: string[];
-  isLiveData: boolean;
   onBackToLooks: () => void;
   onOpenCatalog: () => void;
   onSaveLook: (look: CuratedLook) => void;
@@ -36,7 +35,6 @@ export function WhereToBuyScreen({
   occasion,
   area,
   missingSharedIds,
-  isLiveData,
   onBackToLooks,
   onOpenCatalog,
   onSaveLook,
@@ -127,9 +125,9 @@ export function WhereToBuyScreen({
       <div className="section-head">
         <div>
           <div className="hero-kicker" style={{ marginBottom: 4 }}>
-            Where to Buy · {look.title}
+            Look details · {look.title}
           </div>
-          <h2 className="section-title">Shop this complete look by seller</h2>
+          <h1 className="section-title">Shop this look by seller</h1>
           <p className="section-sub">
             {look.occasion || occasion}
             {(look.area || area) && (
@@ -138,14 +136,13 @@ export function WhereToBuyScreen({
                 · {look.area || area}
               </>
             )}{' '}
-            · {groups.length} {groups.length === 1 ? 'seller' : 'sellers'} ·{' '}
-            {isLiveData ? 'Live catalog' : 'Sample preview'}
+            · {groups.length} {groups.length === 1 ? 'seller' : 'sellers'}
           </p>
         </div>
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
           <button type="button" className="btn btn-outline" onClick={onBackToLooks}>
-            Back to Your Looks
+            Back to Results
           </button>
           <button
             type="button"
@@ -331,7 +328,7 @@ export function WhereToBuyScreen({
                               </strong>
                             </>
                           )}
-                          {!safeUrl && ' · Sample listing (no external link)'}
+                          {!safeUrl && ' · No external link provided'}
                         </div>
                       ) : (
                         <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>

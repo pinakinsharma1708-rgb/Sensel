@@ -22,6 +22,7 @@ import {
 import {
   cancelTestSubscription,
   createTestSubscription,
+  endTrialAndPayNow,
   fetchShopBillingStatus,
   formatBillingDate,
   getBillingStatusMeta,
@@ -120,7 +121,8 @@ export function ShopkeeperScreen({
   const [errorMsg, setErrorMsg] = useState('');
   const [shops, setShops] = useState<SellerRecord[]>([]);
   const [selectedShopId, setSelectedShopId] = useState<string>('');
-  const [internalTab, setInternalTab] = useState<ShopkeeperTab>('shop');
+  const [internalTab, setInternalTab] = useState<ShopkeeperTab>('overview');
+  const [productSubTab, setProductSubTab] = useState<'list' | 'form'>('list');
   const tab = activeTab ?? internalTab;
   const setTab = (next: ShopkeeperTab) => {
     setInternalTab(next);
@@ -133,7 +135,11 @@ export function ShopkeeperScreen({
   const [billing, setBilling] = useState<ShopBillingStatus | null>(null);
   const [billingError, setBillingError] = useState('');
   const [billingBusy, setBillingBusy] = useState(false);
-  const [consentChecked, setConsentChecked] = useState(false);
+  const [showPlanPicker, setShowPlanPicker] = useState(false);
+  const [trialConsent, setTrialConsent] = useState(false);
+  const [immediateConsent, setImmediateConsent] = useState(false);
+  const [endTrialConsent, setEndTrialConsent] = useState(false);
+  const [autoRoutedToBilling, setAutoRoutedToBilling] = useState(false);
   const [waitingWebhookMsg, setWaitingWebhookMsg] = useState('');
 
   const [editingProduct, setEditingProduct] = useState<ProductRecord | null>(null);
@@ -177,6 +183,12 @@ export function ShopkeeperScreen({
           if (billingRes.ok) {
             setBilling(billingRes.data);
             setBillingError('');
+            if (!billingRes.data.live && !autoRoutedToBilling) {
+              setAutoRoutedToBilling(true);
+              if (!activeTab) {
+                setInternalTab('billing');
+              }
+            }
           } else {
             setBilling(null);
             setBillingError(billingRes.error);
@@ -208,7 +220,7 @@ export function ShopkeeperScreen({
     } finally {
       setLoading(false);
     }
-  }, [onShopsLoaded, selectedShopId, user]);
+  }, [activeTab, autoRoutedToBilling, onShopsLoaded, selectedShopId, user]);
 
   useEffect(() => {
     if (authReady && user) {
@@ -513,41 +525,170 @@ export function ShopkeeperScreen({
         </div>
       ) : (
         <>
-          <div className="option-group" style={{ marginBottom: 22 }}>
+          <div className="subtabs" role="tablist" aria-label="Shopkeeper sections">
             <button
               type="button"
-              className={`opt-btn ${tab === 'shop' ? 'selected' : ''}`}
-              onClick={() => setTab('shop')}
+              role="tab"
+              aria-selected={tab === 'overview'}
+              className={`subtab-btn ${tab === 'overview' ? 'active' : ''}`}
+              onClick={() => setTab('overview')}
             >
-              My Shop
+              Overview
             </button>
             <button
               type="button"
-              className={`opt-btn ${tab === 'products' ? 'selected' : ''}`}
+              role="tab"
+              aria-selected={tab === 'products'}
+              className={`subtab-btn ${tab === 'products' ? 'active' : ''}`}
               onClick={() => setTab('products')}
             >
-              My Products ({products.length})
+              {products.length > 0 ? `My Products (${products.length})` : 'My Products'}
             </button>
             <button
               type="button"
-              className={`opt-btn ${tab === 'orders' ? 'selected' : ''}`}
+              role="tab"
+              aria-selected={tab === 'orders'}
+              className={`subtab-btn ${tab === 'orders' ? 'active' : ''}`}
               onClick={() => setTab('orders')}
             >
-              Orders ({orders.length})
+              {orders.length > 0 ? `Orders (${orders.length})` : 'Orders'}
             </button>
             <button
               type="button"
-              className={`opt-btn ${tab === 'billing' ? 'selected' : ''}`}
+              role="tab"
+              aria-selected={tab === 'billing'}
+              className={`subtab-btn ${tab === 'billing' ? 'active' : ''}`}
               onClick={() => setTab('billing')}
             >
-              Billing ({payments.length})
+              Billing
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'shop'}
+              className={`subtab-btn ${tab === 'shop' ? 'active' : ''}`}
+              onClick={() => setTab('shop')}
+            >
+              Shop details
             </button>
           </div>
+
+          {billing && !billing.live && tab !== 'billing' && (
+            <div
+              className="notice-line"
+              style={{
+                marginBottom: 18,
+                background: 'var(--gold-soft)',
+                color: '#5c4313',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 10,
+              }}
+            >
+              <span>
+                <strong>Choose a plan to go live.</strong> Your shop is approved — start your
+                7-day free trial or subscribe now before products appear to shoppers.
+              </span>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  setShowPlanPicker(true);
+                  setTab('billing');
+                }}
+              >
+                View plan options
+              </button>
+            </div>
+          )}
+
+          {tab === 'overview' && activeShop && (
+            <div>
+              <div className="stat-grid">
+                <div className="stat-card">
+                  <div className="stat-label">My products</div>
+                  <div className="stat-value">{products.length}</div>
+                </div>
+                <div className="stat-card">
+                  <div className="stat-label">Orders</div>
+                  <div className="stat-value">{orders.length}</div>
+                </div>
+                <div className="stat-card">
+                  <div className="stat-label">Payments</div>
+                  <div className="stat-value">{payments.length}</div>
+                </div>
+                <div className="stat-card">
+                  <div className="stat-label">Subscription</div>
+                  <div
+                    style={{
+                      fontSize: 18,
+                      fontWeight: 700,
+                      color: billing?.live ? 'var(--emerald)' : 'var(--gold)',
+                      marginTop: 6,
+                    }}
+                  >
+                    {billing ? getBillingStatusMeta(billing.status).label : 'Checking…'}
+                  </div>
+                </div>
+              </div>
+
+              <div className="panel" style={{ display: 'grid', gap: 14 }}>
+                <div className="field-head" style={{ marginBottom: 0 }}>
+                  <h3 className="field-title">{activeShop.name}</h3>
+                  <strong style={{ color: 'var(--emerald)', fontSize: 13.5 }}>Approved</strong>
+                </div>
+                <div style={{ fontSize: 14, color: 'var(--ink-muted)' }}>
+                  {[
+                    activeShop.sourceType === 'local_shop' ? 'Local shop' : 'Online seller',
+                    activeShop.sourceType === 'local_shop' ? activeShop.area : null,
+                    activeShop.delivers ? 'Offers delivery' : 'In-store pickup only',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </div>
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => {
+                      setProductSubTab('form');
+                      setTab('products');
+                    }}
+                  >
+                    Add product
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={() => setTab('orders')}
+                  >
+                    View orders
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={() => setTab('billing')}
+                  >
+                    Manage billing
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline"
+                    onClick={() => setTab('shop')}
+                  >
+                    Shop details
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {tab === 'shop' && activeShop && (
             <div className="panel" style={{ display: 'grid', gap: 16 }}>
               <div className="field-head" style={{ marginBottom: 0 }}>
-                <h3 className="field-title">My Shop</h3>
+                <h3 className="field-title">Shop details</h3>
                 <strong style={{ color: 'var(--emerald)', fontSize: 13.5 }}>Approved</strong>
               </div>
 
@@ -646,8 +787,30 @@ export function ShopkeeperScreen({
           )}
 
           {tab === 'products' && activeShop && productDraft && (
-            <div className="planner-grid">
-              <form className="panel" onSubmit={handleSaveProduct}>
+            <div>
+              <div className="subtabs" role="tablist" aria-label="Product views">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={productSubTab === 'list'}
+                  className={`subtab-btn ${productSubTab === 'list' ? 'active' : ''}`}
+                  onClick={() => setProductSubTab('list')}
+                >
+                  {products.length > 0 ? `All products (${products.length})` : 'All products'}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={productSubTab === 'form'}
+                  className={`subtab-btn ${productSubTab === 'form' ? 'active' : ''}`}
+                  onClick={() => setProductSubTab('form')}
+                >
+                  {editingProduct ? 'Edit product' : 'Add product'}
+                </button>
+              </div>
+
+              {productSubTab === 'form' && (
+              <form className="panel" style={{ maxWidth: 760 }} onSubmit={handleSaveProduct}>
                 <div className="field-head">
                   <h3 className="field-title">
                     {editingProduct ? 'Edit my product' : 'Add new product'}
@@ -660,6 +823,7 @@ export function ShopkeeperScreen({
                       onClick={() => {
                         setEditingProduct(null);
                         setProductDraft(emptyProductDraft(activeShop));
+                        setProductSubTab('list');
                       }}
                     >
                       Cancel edit
@@ -675,7 +839,7 @@ export function ShopkeeperScreen({
                 </div>
 
                 <div style={{ display: 'grid', gap: 12 }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                  <div className="form-grid-2">
                     <div>
                       <label className="field-hint">SKU</label>
                       <input
@@ -748,7 +912,7 @@ export function ShopkeeperScreen({
                     </>
                   )}
 
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
+                  <div className="form-grid-3">
                     <div>
                       <label className="field-hint">Category</label>
                       <select
@@ -855,14 +1019,28 @@ export function ShopkeeperScreen({
                   </button>
                 </div>
               </form>
+              )}
 
+              {productSubTab === 'list' && (
               <div className="panel">
                 <div className="field-head">
                   <h3 className="field-title">My products</h3>
                   <span className="field-hint">{products.length} item(s)</span>
                 </div>
                 {products.length === 0 ? (
-                  <p style={{ color: 'var(--ink-muted)' }}>No products added yet.</p>
+                  <div className="empty-state" style={{ border: 'none', padding: '24px 12px' }}>
+                    <h4 className="empty-state-title" style={{ fontSize: 20 }}>No products added yet</h4>
+                    <p className="empty-state-desc">
+                      Add your first product so it can be reviewed and matched into shopper looks.
+                    </p>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={() => setProductSubTab('form')}
+                    >
+                      Add product
+                    </button>
+                  </div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                     {products.map((p) => (
@@ -919,6 +1097,7 @@ export function ShopkeeperScreen({
                                 approved: Boolean(p.approved),
                                 isSample: false,
                               });
+                              setProductSubTab('form');
                             }}
                           >
                             Edit
@@ -929,6 +1108,7 @@ export function ShopkeeperScreen({
                   </div>
                 )}
               </div>
+              )}
             </div>
           )}
 
@@ -939,7 +1119,12 @@ export function ShopkeeperScreen({
                 <span className="field-hint">Only your shop&apos;s orders are shown</span>
               </div>
               {orders.length === 0 ? (
-                <p style={{ color: 'var(--ink-muted)' }}>No orders for your shop yet.</p>
+                <div className="empty-state" style={{ border: 'none', padding: '24px 12px' }}>
+                  <h4 className="empty-state-title" style={{ fontSize: 20 }}>No orders yet</h4>
+                  <p className="empty-state-desc">
+                    Shopper requests for your local shop items will appear here.
+                  </p>
+                </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   {orders.map((r) => (
@@ -987,283 +1172,693 @@ export function ShopkeeperScreen({
             </div>
           )}
 
-          {tab === 'billing' && activeShop && (
-            <div style={{ display: 'grid', gap: 18 }}>
-              <div className="panel">
-                <div className="field-head" style={{ alignItems: 'center' }}>
-                  <div>
-                    <div className="hero-kicker" style={{ marginBottom: 2 }}>
-                      Razorpay Subscriptions · TEST Mode
+          {tab === 'billing' && activeShop && (() => {
+            const todayIso = new Date().toISOString();
+            const isPlanPickerVisible = Boolean(
+              billing && (showPlanPicker || billing.status === 'awaiting_autopay'),
+            );
+            const hasLiveSubscription = Boolean(
+              billing && (billing.status === 'trial_active' || billing.status === 'active'),
+            );
+            const handleStartPlan = async (choice: 'trial' | 'immediate') => {
+              const accepted = choice === 'trial' ? trialConsent : immediateConsent;
+              if (!accepted || !billing) return;
+              setBillingBusy(true);
+              setBillingError('');
+              setWaitingWebhookMsg('');
+              try {
+                const sub = await createTestSubscription(user, activeShop.id, accepted, choice);
+                await openRazorpaySubscriptionCheckout({
+                  keyId: sub.keyId,
+                  subscriptionId: sub.subscriptionId,
+                  shopName: sub.shopName,
+                  email: user.email || '',
+                  isTrial: sub.isTrial,
+                  onSubmitted: () => {
+                    setWaitingWebhookMsg(
+                      choice === 'trial'
+                        ? 'AutoPay authorisation submitted in Razorpay. Your 7-day trial starts ONLY once Razorpay sends a signature-verified webhook to the server.'
+                        : 'Payment submitted in Razorpay. Your subscription becomes active ONLY once Razorpay sends a signature-verified webhook to the server.',
+                    );
+                    onNotify(
+                      sub.reused
+                        ? 'Resumed existing pending subscription — awaiting webhook'
+                        : 'Submitted to Razorpay — awaiting webhook',
+                    );
+                    void loadShopkeeperData();
+                  },
+                  onDismiss: () => {
+                    setWaitingWebhookMsg(
+                      'Razorpay Checkout was closed before completion. Status changes only after a verified webhook arrives.',
+                    );
+                  },
+                  onFailed: (msg) => {
+                    setBillingError(msg);
+                  },
+                });
+              } catch (err) {
+                setBillingError(
+                  err instanceof Error ? err.message : 'Unable to start Razorpay Checkout.',
+                );
+              } finally {
+                setBillingBusy(false);
+              }
+            };
+
+            const handleEndTrialPayNow = async () => {
+              if (!endTrialConsent || !billing) return;
+              setBillingBusy(true);
+              setBillingError('');
+              setWaitingWebhookMsg('');
+              try {
+                const sub = await endTrialAndPayNow(user, activeShop.id, endTrialConsent);
+                await openRazorpaySubscriptionCheckout({
+                  keyId: sub.keyId,
+                  subscriptionId: sub.subscriptionId,
+                  shopName: sub.shopName,
+                  email: user.email || '',
+                  isTrial: false,
+                  onSubmitted: () => {
+                    setWaitingWebhookMsg(
+                      'Trial AutoPay cancelled first to prevent double charges. Your immediate payment was submitted and status will switch to Active ONLY once a verified Razorpay webhook confirms it.',
+                    );
+                    onNotify('Immediate payment submitted — awaiting webhook');
+                    void loadShopkeeperData();
+                  },
+                  onDismiss: () => {
+                    setWaitingWebhookMsg(
+                      'Your scheduled trial AutoPay was cancelled to prevent a double charge, and Razorpay Checkout was closed before completing immediate payment. Click "Complete immediate payment" to finish.',
+                    );
+                    void loadShopkeeperData();
+                  },
+                  onFailed: (msg) => {
+                    setBillingError(msg);
+                    void loadShopkeeperData();
+                  },
+                });
+              } catch (err) {
+                setBillingError(
+                  err instanceof Error
+                    ? err.message
+                    : 'Unable to switch from trial to immediate payment.',
+                );
+              } finally {
+                setBillingBusy(false);
+              }
+            };
+
+            return (
+              <div style={{ display: 'grid', gap: 18 }}>
+                <div className="panel">
+                  <div className="field-head" style={{ alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+                    <div>
+                      <div className="hero-kicker" style={{ marginBottom: 2 }}>
+                        Razorpay Subscriptions · TEST Mode
+                      </div>
+                      <h3 className="field-title" style={{ margin: 0 }}>
+                        Plans &amp; billing for {activeShop.name}
+                      </h3>
                     </div>
-                    <h3 className="field-title" style={{ margin: 0 }}>
-                      AutoPay billing for {activeShop.name}
-                    </h3>
-                  </div>
-                  {billing && (
-                    <span
-                      style={{
-                        padding: '5px 12px',
-                        borderRadius: 999,
-                        fontSize: 12.5,
-                        fontWeight: 700,
-                        color: getBillingStatusMeta(billing.status).color,
-                        background: getBillingStatusMeta(billing.status).bg,
-                      }}
-                    >
-                      {getBillingStatusMeta(billing.status).label}
-                    </span>
-                  )}
-                </div>
-
-                {billingError && (
-                  <div className="diagnostic-box" style={{ padding: 12, marginBottom: 14 }}>
-                    <p style={{ margin: 0 }}>{billingError}</p>
-                  </div>
-                )}
-
-                {waitingWebhookMsg && (
-                  <div
-                    className="notice-line"
-                    style={{
-                      marginBottom: 14,
-                      background: 'var(--gold-soft)',
-                      color: '#5c4313',
-                      fontSize: 13.5,
-                    }}
-                  >
-                    <span>{waitingWebhookMsg}</span>
-                  </div>
-                )}
-
-                {billing && !billing.configured && (
-                  <div
-                    className="notice-line"
-                    style={{
-                      marginBottom: 14,
-                      background: 'var(--danger-soft)',
-                      color: 'var(--danger)',
-                      fontSize: 13.5,
-                    }}
-                  >
-                    <span>
-                      <strong>TEST mode keys not configured yet.</strong> Add{' '}
-                      <code>RAZORPAY_KEY_ID</code> (<code>rzp_test_...</code>),{' '}
-                      <code>RAZORPAY_KEY_SECRET</code>, and <code>RAZORPAY_WEBHOOK_SECRET</code> in
-                      server secrets before authorising AutoPay.
-                    </span>
-                  </div>
-                )}
-
-                {billing && (
-                  <>
-                    {!billing.live && (
-                      <div
-                        className="notice-line"
-                        style={{
-                          marginBottom: 14,
-                          background: 'var(--gold-soft)',
-                          color: '#5c4313',
-                          fontSize: 13.5,
-                        }}
-                      >
-                        <span>
-                          <strong>Products are currently hidden from shoppers.</strong> After your
-                          shop is approved, AutoPay must be authorised and confirmed by a verified
-                          Razorpay webhook before your 7-day trial starts or products go live.
-                        </span>
-                      </div>
-                    )}
-
-                    <div
-                      style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
-                        gap: 12,
-                        marginBottom: 16,
-                      }}
-                    >
-                      <div
-                        style={{
-                          background: '#fcfaf7',
-                          border: '1px solid var(--border)',
-                          borderRadius: 10,
-                          padding: 12,
-                        }}
-                      >
-                        <div className="field-hint">Monthly plan</div>
-                        <strong className="tabular-nums" style={{ fontSize: 20 }}>
-                          {formatINR(billing.monthlyAmount)} / mo
-                        </strong>
-                      </div>
-                      <div
-                        style={{
-                          background: '#fcfaf7',
-                          border: '1px solid var(--border)',
-                          borderRadius: 10,
-                          padding: 12,
-                        }}
-                      >
-                        <div className="field-hint">
-                          Tax ({billing.gstPercent > 0 ? `GST ${billing.gstPercent}%` : 'GST 0%'})
-                        </div>
-                        <strong className="tabular-nums" style={{ fontSize: 20 }}>
-                          {formatINR(billing.gstAmount)}
-                        </strong>
-                      </div>
-                      <div
-                        style={{
-                          background: '#fcfaf7',
-                          border: '1px solid var(--border)',
-                          borderRadius: 10,
-                          padding: 12,
-                        }}
-                      >
-                        <div className="field-hint">Total after trial</div>
-                        <strong className="tabular-nums" style={{ fontSize: 20 }}>
-                          {formatINR(billing.totalMonthly)} / mo
-                        </strong>
-                      </div>
-                      <div
-                        style={{
-                          background: '#fcfaf7',
-                          border: '1px solid var(--border)',
-                          borderRadius: 10,
-                          padding: 12,
-                        }}
-                      >
-                        <div className="field-hint">
-                          {billing.trialUsed ? 'Trial status' : 'First charge date'}
-                        </div>
-                        <strong style={{ fontSize: 16 }}>
-                          {billing.trialUsed
-                            ? billing.trialEndsAt
-                              ? `Ends ${formatBillingDate(billing.trialEndsAt)}`
-                              : 'Already used'
-                            : formatBillingDate(billing.firstChargeDateIso)}
-                        </strong>
-                      </div>
-                    </div>
-
-                    <div
-                      style={{
-                        border: '1px solid var(--border)',
-                        borderRadius: 12,
-                        padding: 14,
-                        background: '#fcfaf7',
-                        marginBottom: 16,
-                        fontSize: 13.5,
-                        lineHeight: 1.55,
-                        display: 'grid',
-                        gap: 6,
-                      }}
-                    >
-                      <div>
-                        <strong>Plan:</strong>{' '}
-                        {billing.trialEligible
-                          ? `${billing.trialDays}-day free trial, then ${formatINR(billing.totalMonthly)}/month (${formatINR(billing.monthlyAmount)}${billing.gstAmount > 0 ? ` + ${formatINR(billing.gstAmount)} GST` : ', no tax configured'}) by UPI or card AutoPay.`
-                          : `One free trial per shop has already been used. Re-subscribing bills ${formatINR(billing.totalMonthly)}/month starting immediately.`}
-                      </div>
-                      <div>
-                        <strong>Authorisation amount:</strong> Razorpay may request a small
-                        temporary authorisation amount via UPI or card inside Razorpay Checkout to
-                        verify the AutoPay mandate. We never collect or store bank or card details.
-                      </div>
-                      <div>
-                        <strong>First charge date:</strong>{' '}
-                        {billing.trialEligible
-                          ? `${formatBillingDate(billing.firstChargeDateIso)} (end of your 7-day free trial)`
-                          : formatBillingDate(billing.firstChargeDateIso)}
-                      </div>
-                      <div>
-                        <strong>How to cancel:</strong> {billing.cancellationPolicy}
-                      </div>
-                      {billing.razorpaySubscriptionId && (
-                        <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
-                          Subscription ID: <code>{billing.razorpaySubscriptionId}</code>
-                          {billing.accessUntil
-                            ? ` · Access until ${formatBillingDate(billing.accessUntil)}`
-                            : ''}
-                          {billing.noChargeAfterTrial ? ' · No Rs 999 charge scheduled' : ''}
-                        </div>
+                    <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                      {billing && billing.status !== 'awaiting_autopay' && (
+                        <button
+                          type="button"
+                          className="btn btn-outline"
+                          onClick={() => setShowPlanPicker((v) => !v)}
+                        >
+                          {showPlanPicker ? 'Hide plan options' : 'View plan options'}
+                        </button>
                       )}
-                      {billing.lastFailureReason && (
-                        <div style={{ color: 'var(--danger)', fontWeight: 600 }}>
-                          Last failure: {billing.lastFailureReason}
-                        </div>
-                      )}
-                    </div>
-
-                    {billing.status !== 'trial_active' && billing.status !== 'active' && (
-                      <div style={{ display: 'grid', gap: 12 }}>
-                        <label
+                      {billing && (
+                        <span
                           style={{
-                            display: 'flex',
-                            alignItems: 'flex-start',
-                            gap: 10,
-                            fontSize: 13.5,
-                            cursor: 'pointer',
+                            padding: '5px 12px',
+                            borderRadius: 999,
+                            fontSize: 12.5,
+                            fontWeight: 700,
+                            color: getBillingStatusMeta(billing.status).color,
+                            background: getBillingStatusMeta(billing.status).bg,
                           }}
                         >
-                          <input
-                            type="checkbox"
-                            checked={consentChecked}
-                            onChange={(e) => setConsentChecked(e.target.checked)}
-                            style={{ marginTop: 3 }}
-                          />
-                          <span>
-                            I understand and agree to the{' '}
-                            {billing.trialEligible
-                              ? `7-day free trial followed by ${formatINR(billing.totalMonthly)}/month AutoPay starting ${formatBillingDate(billing.firstChargeDateIso)}`
-                              : `${formatINR(billing.totalMonthly)}/month AutoPay subscription`}{' '}
-                            in Razorpay TEST mode, the small mandate authorisation required by
-                            Razorpay, and how to cancel from Billing.
-                          </span>
-                        </label>
+                          {getBillingStatusMeta(billing.status).label}
+                        </span>
+                      )}
+                    </div>
+                  </div>
 
-                        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                  {billingError && (
+                    <div className="diagnostic-box" style={{ padding: 12, marginBottom: 14 }}>
+                      <p style={{ margin: 0 }}>{billingError}</p>
+                    </div>
+                  )}
+
+                  {waitingWebhookMsg && (
+                    <div
+                      className="notice-line"
+                      style={{
+                        marginBottom: 14,
+                        background: 'var(--gold-soft)',
+                        color: '#5c4313',
+                        fontSize: 13.5,
+                      }}
+                    >
+                      <span>{waitingWebhookMsg}</span>
+                    </div>
+                  )}
+
+                  {billing && !billing.configured && (
+                    <div
+                      className="notice-line"
+                      style={{
+                        marginBottom: 14,
+                        background: 'var(--danger-soft)',
+                        color: 'var(--danger)',
+                        fontSize: 13.5,
+                      }}
+                    >
+                      <span>
+                        <strong>TEST mode keys not configured yet.</strong> Add{' '}
+                        <code>RAZORPAY_KEY_ID</code> (<code>rzp_test_...</code>),{' '}
+                        <code>RAZORPAY_KEY_SECRET</code>, and <code>RAZORPAY_WEBHOOK_SECRET</code>{' '}
+                        in server secrets before starting a trial or paying.
+                      </span>
+                    </div>
+                  )}
+
+                  {billing && (
+                    <>
+                      {!billing.live && (
+                        <div
+                          className="notice-line"
+                          style={{
+                            marginBottom: 14,
+                            background: 'var(--gold-soft)',
+                            color: '#5c4313',
+                            fontSize: 13.5,
+                          }}
+                        >
+                          <span>
+                            <strong>Products are currently hidden from shoppers.</strong> Choose a
+                            plan below — products go live only once Razorpay sends a
+                            signature-verified webhook confirming your trial AutoPay or payment.
+                          </span>
+                        </div>
+                      )}
+
+                      <div
+                        style={{
+                          display: 'grid',
+                          gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
+                          gap: 12,
+                          marginBottom: 16,
+                        }}
+                      >
+                        <div
+                          style={{
+                            background: '#fcfaf7',
+                            border: '1px solid var(--border)',
+                            borderRadius: 10,
+                            padding: 12,
+                          }}
+                        >
+                          <div className="field-hint">Monthly plan</div>
+                          <strong className="tabular-nums" style={{ fontSize: 20 }}>
+                            {formatINR(billing.monthlyAmount)} / mo
+                          </strong>
+                        </div>
+                        <div
+                          style={{
+                            background: '#fcfaf7',
+                            border: '1px solid var(--border)',
+                            borderRadius: 10,
+                            padding: 12,
+                          }}
+                        >
+                          <div className="field-hint">
+                            Tax ({billing.gstPercent > 0 ? `GST ${billing.gstPercent}%` : 'GST 0%'})
+                          </div>
+                          <strong className="tabular-nums" style={{ fontSize: 20 }}>
+                            {formatINR(billing.gstAmount)}
+                          </strong>
+                        </div>
+                        <div
+                          style={{
+                            background: '#fcfaf7',
+                            border: '1px solid var(--border)',
+                            borderRadius: 10,
+                            padding: 12,
+                          }}
+                        >
+                          <div className="field-hint">Total monthly</div>
+                          <strong className="tabular-nums" style={{ fontSize: 20 }}>
+                            {formatINR(billing.totalMonthly)} / mo
+                          </strong>
+                        </div>
+                        <div
+                          style={{
+                            background: '#fcfaf7',
+                            border: '1px solid var(--border)',
+                            borderRadius: 10,
+                            padding: 12,
+                          }}
+                        >
+                          <div className="field-hint">
+                            {billing.status === 'trial_active'
+                              ? 'Trial ends'
+                              : billing.status === 'active'
+                                ? 'Current period ends'
+                                : billing.trialUsed
+                                  ? 'Trial status'
+                                  : 'Trial first charge'}
+                          </div>
+                          <strong style={{ fontSize: 16 }}>
+                            {billing.status === 'trial_active' && billing.trialEndsAt
+                              ? formatBillingDate(billing.trialEndsAt)
+                              : billing.status === 'active' && billing.currentPeriodEnd
+                                ? formatBillingDate(billing.currentPeriodEnd)
+                                : billing.trialUsed
+                                  ? 'Already used'
+                                  : formatBillingDate(billing.firstChargeDateIso)}
+                          </strong>
+                        </div>
+                      </div>
+
+                      {(billing.razorpaySubscriptionId ||
+                        billing.pendingReplacementSubscriptionId ||
+                        billing.lastFailureReason) && (
+                        <div
+                          style={{
+                            border: '1px solid var(--border)',
+                            borderRadius: 12,
+                            padding: 12,
+                            background: '#fcfaf7',
+                            marginBottom: 16,
+                            fontSize: 13,
+                            display: 'grid',
+                            gap: 4,
+                          }}
+                        >
+                          {billing.razorpaySubscriptionId && (
+                            <div style={{ color: 'var(--ink-muted)' }}>
+                              Subscription ID: <code>{billing.razorpaySubscriptionId}</code>
+                              {billing.accessUntil
+                                ? ` · Access until ${formatBillingDate(billing.accessUntil)}`
+                                : ''}
+                              {billing.noChargeAfterTrial ? ' · No Rs 999 charge scheduled' : ''}
+                            </div>
+                          )}
+                          {billing.pendingReplacementSubscriptionId && (
+                            <div style={{ color: '#5c4313' }}>
+                              Pending immediate payment subscription:{' '}
+                              <code>{billing.pendingReplacementSubscriptionId}</code> — awaiting
+                              verified Razorpay webhook confirmation.
+                            </div>
+                          )}
+                          {billing.lastFailureReason && (
+                            <div style={{ color: 'var(--danger)', fontWeight: 600 }}>
+                              Last failure: {billing.lastFailureReason}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {isPlanPickerVisible && (
+                        <div style={{ marginBottom: 20 }}>
+                          <div style={{ marginBottom: 12 }}>
+                            <h4 style={{ margin: '0 0 4px', fontSize: 17, fontFamily: 'var(--font-serif)' }}>
+                              Choose your plan
+                            </h4>
+                            <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-muted)' }}>
+                              One 7-day free trial per shop. Status updates only from
+                              signature-verified Razorpay webhooks. We never collect or store bank
+                              or card details.
+                            </p>
+                          </div>
+
+                          {hasLiveSubscription && (
+                            <div
+                              className="notice-line"
+                              style={{
+                                marginBottom: 12,
+                                background: '#fcfaf7',
+                                color: 'var(--ink-muted)',
+                                fontSize: 13,
+                              }}
+                            >
+                              <span>
+                                {billing.status === 'trial_active'
+                                  ? 'You are currently in a 7-day free trial. To switch to immediate payment without creating a second subscription or being charged twice, use "End trial and pay now" below.'
+                                  : 'You already have an active AutoPay subscription. Use "Cancel subscription" below if you wish to stop renewal.'}
+                              </span>
+                            </div>
+                          )}
+
+                          <div
+                            style={{
+                              display: 'grid',
+                              gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+                              gap: 14,
+                            }}
+                          >
+                            {/* Option 1: Start 7-day free trial */}
+                            <div
+                              style={{
+                                border: billing.trialEligible
+                                  ? '1.5px solid var(--brand)'
+                                  : '1px solid var(--border)',
+                                borderRadius: 14,
+                                padding: 18,
+                                background: '#fff',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: 12,
+                                opacity: billing.trialEligible && !hasLiveSubscription ? 1 : 0.78,
+                              }}
+                            >
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  gap: 8,
+                                }}
+                              >
+                                <strong style={{ fontSize: 17 }}>Start 7-day free trial</strong>
+                                <span
+                                  style={{
+                                    fontSize: 11.5,
+                                    fontWeight: 700,
+                                    padding: '3px 8px',
+                                    borderRadius: 999,
+                                    background: billing.trialEligible
+                                      ? 'var(--gold-soft)'
+                                      : '#eee9e1',
+                                    color: billing.trialEligible ? '#5c4313' : 'var(--ink-muted)',
+                                  }}
+                                >
+                                  {billing.trialEligible ? '1 trial per shop' : 'Trial already used'}
+                                </span>
+                              </div>
+
+                              <div>
+                                <div className="tabular-nums" style={{ fontSize: 26, fontWeight: 700 }}>
+                                  Rs 0{' '}
+                                  <span style={{ fontSize: 13.5, fontWeight: 500, color: 'var(--ink-muted)' }}>
+                                    for 7 days
+                                  </span>
+                                </div>
+                                <div style={{ fontSize: 13, color: 'var(--ink-muted)', marginTop: 2 }}>
+                                  Then{' '}
+                                  <strong className="tabular-nums" style={{ color: 'var(--ink)' }}>
+                                    {formatINR(billing.totalMonthly)}/month
+                                  </strong>{' '}
+                                  ({formatINR(billing.monthlyAmount)}
+                                  {billing.gstAmount > 0
+                                    ? ` + ${formatINR(billing.gstAmount)} GST`
+                                    : ', no tax configured'}
+                                  ) by UPI or card AutoPay.
+                                </div>
+                              </div>
+
+                              <div
+                                style={{
+                                  fontSize: 12.5,
+                                  color: 'var(--ink-muted)',
+                                  lineHeight: 1.5,
+                                  background: '#fcfaf7',
+                                  borderRadius: 10,
+                                  padding: 10,
+                                  border: '1px solid var(--border)',
+                                }}
+                              >
+                                <div>
+                                  <strong>First Rs 999 charge:</strong>{' '}
+                                  {formatBillingDate(billing.firstChargeDateIso)} (after 7 days)
+                                </div>
+                                <div>
+                                  <strong>Mandate check:</strong> Razorpay may hold a small
+                                  temporary authorisation amount to set up AutoPay now.
+                                </div>
+                                <div>
+                                  <strong>How to cancel:</strong> Cancel from Billing during the
+                                  trial for no Rs 999 charge and access until the trial ends.
+                                </div>
+                              </div>
+
+                              <label
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'flex-start',
+                                  gap: 8,
+                                  fontSize: 12.5,
+                                  cursor:
+                                    billing.trialEligible && !hasLiveSubscription
+                                      ? 'pointer'
+                                      : 'not-allowed',
+                                  marginTop: 'auto',
+                                }}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={trialConsent}
+                                  disabled={!billing.trialEligible || hasLiveSubscription}
+                                  onChange={(e) => setTrialConsent(e.target.checked)}
+                                  style={{ marginTop: 2 }}
+                                />
+                                <span>
+                                  I agree to authorise AutoPay now in TEST mode, with my first{' '}
+                                  {formatINR(billing.totalMonthly)} charge on{' '}
+                                  {formatBillingDate(billing.firstChargeDateIso)} unless I cancel
+                                  first.
+                                </span>
+                              </label>
+
+                              <button
+                                type="button"
+                                className="btn btn-primary"
+                                disabled={
+                                  billingBusy ||
+                                  !billing.configured ||
+                                  !billing.trialEligible ||
+                                  hasLiveSubscription ||
+                                  !trialConsent
+                                }
+                                onClick={() => void handleStartPlan('trial')}
+                              >
+                                {billingBusy
+                                  ? 'Opening Razorpay…'
+                                  : billing.trialEligible
+                                    ? 'Start 7-day free trial'
+                                    : 'Trial already used'}
+                              </button>
+                            </div>
+
+                            {/* Option 2: Subscribe now */}
+                            <div
+                              style={{
+                                border: '1.5px solid var(--border)',
+                                borderRadius: 14,
+                                padding: 18,
+                                background: '#fff',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: 12,
+                                opacity: !hasLiveSubscription ? 1 : 0.78,
+                              }}
+                            >
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  gap: 8,
+                                }}
+                              >
+                                <strong style={{ fontSize: 17 }}>Subscribe now</strong>
+                                <span
+                                  style={{
+                                    fontSize: 11.5,
+                                    fontWeight: 700,
+                                    padding: '3px 8px',
+                                    borderRadius: 999,
+                                    background: 'var(--emerald-soft)',
+                                    color: 'var(--emerald)',
+                                  }}
+                                >
+                                  Pay today
+                                </span>
+                              </div>
+
+                              <div>
+                                <div className="tabular-nums" style={{ fontSize: 26, fontWeight: 700 }}>
+                                  {formatINR(billing.totalMonthly)}{' '}
+                                  <span style={{ fontSize: 13.5, fontWeight: 500, color: 'var(--ink-muted)' }}>
+                                    today
+                                  </span>
+                                </div>
+                                <div style={{ fontSize: 13, color: 'var(--ink-muted)', marginTop: 2 }}>
+                                  ({formatINR(billing.monthlyAmount)}
+                                  {billing.gstAmount > 0
+                                    ? ` + ${formatINR(billing.gstAmount)} GST`
+                                    : ', no tax configured'}
+                                  ) immediately, then monthly by AutoPay.
+                                </div>
+                              </div>
+
+                              <div
+                                style={{
+                                  fontSize: 12.5,
+                                  color: 'var(--ink-muted)',
+                                  lineHeight: 1.5,
+                                  background: '#fcfaf7',
+                                  borderRadius: 10,
+                                  padding: 10,
+                                  border: '1px solid var(--border)',
+                                }}
+                              >
+                                <div>
+                                  <strong>First charge date:</strong> {formatBillingDate(todayIso)}{' '}
+                                  (today)
+                                </div>
+                                <div>
+                                  <strong>Renewal:</strong> Monthly AutoPay via UPI or card inside
+                                  Razorpay Checkout.
+                                </div>
+                                <div>
+                                  <strong>How to cancel:</strong> {billing.cancellationPolicy}
+                                </div>
+                              </div>
+
+                              <label
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'flex-start',
+                                  gap: 8,
+                                  fontSize: 12.5,
+                                  cursor: !hasLiveSubscription ? 'pointer' : 'not-allowed',
+                                  marginTop: 'auto',
+                                }}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={immediateConsent}
+                                  disabled={hasLiveSubscription}
+                                  onChange={(e) => setImmediateConsent(e.target.checked)}
+                                  style={{ marginTop: 2 }}
+                                />
+                                <span>
+                                  I agree to pay {formatINR(billing.totalMonthly)} today (
+                                  {formatBillingDate(todayIso)}) in TEST mode, then monthly by
+                                  AutoPay until I cancel from Billing.
+                                </span>
+                              </label>
+
+                              <button
+                                type="button"
+                                className="btn btn-outline"
+                                disabled={
+                                  billingBusy ||
+                                  !billing.configured ||
+                                  hasLiveSubscription ||
+                                  !immediateConsent
+                                }
+                                onClick={() => void handleStartPlan('immediate')}
+                              >
+                                {billingBusy ? 'Opening Razorpay…' : 'Subscribe now'}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {billing.status === 'trial_active' && (
+                        <div
+                          style={{
+                            border: '1.5px solid var(--brand)',
+                            borderRadius: 14,
+                            padding: 16,
+                            background: '#fcfaf7',
+                            marginBottom: 16,
+                            display: 'grid',
+                            gap: 10,
+                          }}
+                        >
+                          <div>
+                            <h4 style={{ margin: '0 0 4px', fontSize: 16 }}>
+                              End trial and pay now
+                            </h4>
+                            <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-muted)', lineHeight: 1.5 }}>
+                              Want to skip the rest of your free trial? Clicking below cancels your
+                              scheduled trial AutoPay <strong>first</strong> and confirms it with
+                              Razorpay before opening checkout for{' '}
+                              <strong>{formatINR(billing.totalMonthly)}</strong> today (
+                              {formatBillingDate(todayIso)}), then monthly by AutoPay. You will never
+                              have two active subscriptions or be charged twice.
+                            </p>
+                          </div>
+
+                          <label
+                            style={{
+                              display: 'flex',
+                              alignItems: 'flex-start',
+                              gap: 8,
+                              fontSize: 13,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={endTrialConsent}
+                              onChange={(e) => setEndTrialConsent(e.target.checked)}
+                              style={{ marginTop: 2 }}
+                            />
+                            <span>
+                              I agree to cancel my scheduled trial AutoPay and pay{' '}
+                              {formatINR(billing.totalMonthly)} today ({formatBillingDate(todayIso)}
+                              ) in Razorpay TEST mode, then monthly by AutoPay.
+                            </span>
+                          </label>
+
+                          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              className="btn btn-primary"
+                              disabled={billingBusy || !billing.configured || !endTrialConsent}
+                              onClick={() => void handleEndTrialPayNow()}
+                            >
+                              {billingBusy
+                                ? 'Switching safely…'
+                                : billing.pendingReplacementSubscriptionId
+                                  ? 'Complete immediate payment'
+                                  : 'End trial and pay now'}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 6 }}>
+                        {(billing.status === 'trial_active' ||
+                          billing.status === 'active' ||
+                          (billing.status === 'awaiting_autopay' &&
+                            Boolean(billing.razorpaySubscriptionId))) && (
                           <button
                             type="button"
-                            className="btn btn-primary"
-                            disabled={billingBusy || !consentChecked || !billing.configured}
+                            className="btn btn-danger-soft"
+                            disabled={billingBusy || billing.cancelPending}
                             onClick={() => {
                               void (async () => {
                                 setBillingBusy(true);
                                 setBillingError('');
-                                setWaitingWebhookMsg('');
                                 try {
-                                  const sub = await createTestSubscription(
-                                    user,
-                                    activeShop.id,
-                                    consentChecked,
-                                    !billing.trialEligible,
-                                  );
-                                  await openRazorpaySubscriptionCheckout({
-                                    keyId: sub.keyId,
-                                    subscriptionId: sub.subscriptionId,
-                                    shopName: sub.shopName,
-                                    email: user.email || '',
-                                    isTrial: sub.isTrial,
-                                    onSubmitted: () => {
-                                      setWaitingWebhookMsg(
-                                        'AutoPay authorisation submitted in Razorpay. Status updates ONLY once Razorpay sends a signature-verified webhook to the server.',
-                                      );
-                                      onNotify('Authorisation submitted — awaiting webhook');
-                                      void loadShopkeeperData();
-                                    },
-                                    onDismiss: () => {
-                                      setWaitingWebhookMsg(
-                                        'Razorpay Checkout was closed before completion. Products stay hidden until AutoPay is authorised and confirmed by webhook.',
-                                      );
-                                    },
-                                    onFailed: (msg) => {
-                                      setBillingError(msg);
-                                    },
-                                  });
+                                  const res = await cancelTestSubscription(user, activeShop.id);
+                                  setWaitingWebhookMsg(res.message);
+                                  onNotify('Cancellation requested with Razorpay');
+                                  await loadShopkeeperData();
                                 } catch (err) {
                                   setBillingError(
                                     err instanceof Error
                                       ? err.message
-                                      : 'Unable to start Razorpay Checkout.',
+                                      : 'Unable to cancel subscription.',
                                   );
                                 } finally {
                                   setBillingBusy(false);
@@ -1271,56 +1866,11 @@ export function ShopkeeperScreen({
                               })();
                             }}
                           >
-                            {billingBusy
-                              ? 'Opening Razorpay…'
-                              : billing.trialEligible
-                                ? 'Authorise AutoPay & Start 7-day Trial'
-                                : 'Re-subscribe with AutoPay'}
+                            {billing.cancelPending
+                              ? 'Cancellation pending…'
+                              : 'Cancel subscription'}
                           </button>
-                          <button
-                            type="button"
-                            className="btn btn-outline"
-                            disabled={loading || billingBusy}
-                            onClick={() => void loadShopkeeperData()}
-                          >
-                            Refresh Status
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    {(billing.status === 'trial_active' ||
-                      billing.status === 'active' ||
-                      (billing.status === 'awaiting_autopay' &&
-                        Boolean(billing.razorpaySubscriptionId))) && (
-                      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
-                        <button
-                          type="button"
-                          className="btn btn-danger-soft"
-                          disabled={billingBusy || billing.cancelPending}
-                          onClick={() => {
-                            void (async () => {
-                              setBillingBusy(true);
-                              setBillingError('');
-                              try {
-                                const res = await cancelTestSubscription(user, activeShop.id);
-                                setWaitingWebhookMsg(res.message);
-                                onNotify('Cancellation requested with Razorpay');
-                                await loadShopkeeperData();
-                              } catch (err) {
-                                setBillingError(
-                                  err instanceof Error
-                                    ? err.message
-                                    : 'Unable to cancel subscription.',
-                                );
-                              } finally {
-                                setBillingBusy(false);
-                              }
-                            })();
-                          }}
-                        >
-                          {billing.cancelPending ? 'Cancellation pending…' : 'Cancel subscription'}
-                        </button>
+                        )}
                         <button
                           type="button"
                           className="btn btn-outline"
@@ -1330,39 +1880,43 @@ export function ShopkeeperScreen({
                           Refresh Status
                         </button>
                       </div>
-                    )}
 
-                    {billing.events.length > 0 && (
-                      <div style={{ marginTop: 20, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
-                        <h4 style={{ margin: '0 0 8px', fontSize: 14 }}>
-                          Verified Razorpay webhook events
-                        </h4>
-                        <div style={{ display: 'grid', gap: 6 }}>
-                          {billing.events.map((ev) => (
-                            <div
-                              key={ev.eventId}
-                              style={{
-                                fontSize: 12.5,
-                                color: 'var(--ink-muted)',
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                flexWrap: 'wrap',
-                                gap: 6,
-                              }}
-                            >
-                              <span>
-                                <strong style={{ color: 'var(--ink)' }}>{ev.event}</strong> —{' '}
-                                {ev.summary}
-                              </span>
-                              <span>{formatBillingDate(ev.receivedAt)}</span>
-                            </div>
-                          ))}
+                      <p style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginTop: 12, marginBottom: 0 }}>
+                        Subscription and payment statuses update only from signature-verified
+                        Razorpay webhooks. How to cancel: {billing.cancellationPolicy}
+                      </p>
+
+                      {billing.events.length > 0 && (
+                        <div style={{ marginTop: 20, paddingTop: 14, borderTop: '1px solid var(--border)' }}>
+                          <h4 style={{ margin: '0 0 8px', fontSize: 14 }}>
+                            Verified Razorpay webhook events
+                          </h4>
+                          <div style={{ display: 'grid', gap: 6 }}>
+                            {billing.events.map((ev) => (
+                              <div
+                                key={ev.eventId}
+                                style={{
+                                  fontSize: 12.5,
+                                  color: 'var(--ink-muted)',
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  flexWrap: 'wrap',
+                                  gap: 6,
+                                }}
+                              >
+                                <span>
+                                  <strong style={{ color: 'var(--ink)' }}>{ev.event}</strong> —{' '}
+                                  {ev.summary}
+                                </span>
+                                <span>{formatBillingDate(ev.receivedAt)}</span>
+                              </div>
+                            ))}
+                          </div>
                         </div>
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
+                      )}
+                    </>
+                  )}
+                </div>
 
               <div className="panel">
                 <div className="field-head">
@@ -1419,8 +1973,9 @@ export function ShopkeeperScreen({
                   </div>
                 )}
               </div>
-            </div>
-          )}
+              </div>
+            );
+          })()}
         </>
       )}
     </section>

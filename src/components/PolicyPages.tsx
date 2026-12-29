@@ -155,7 +155,7 @@ export function PolicyPages({ page, onNavigate, onBackHome }: PolicyPagesProps) 
               <p style={{ margin: 0 }}>
                 Displayed prices and availability may change without notice at any local shop or
                 online seller. Always confirm the final price on the seller&apos;s website or by
-                phone before purchasing. Sample preview listings are illustrative only.
+                phone before purchasing.
               </p>
             </div>
 

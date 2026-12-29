@@ -1,9 +1,12 @@
 export type ViewKey =
+  | 'home'
   | 'plan'
   | 'looks'
   | 'buy'
   | 'catalog'
   | 'sellers'
+  | 'saved'
+  | 'requests'
   | 'sell'
   | 'admin'
   | 'shopkeeper'
@@ -12,8 +15,14 @@ export type ViewKey =
   | 'refund'
   | 'contact';
 
-export type ShopkeeperTab = 'shop' | 'products' | 'orders' | 'billing';
-export type AdminTab = 'products' | 'shops' | 'import' | 'requests' | 'payments';
+export type ShopkeeperTab = 'overview' | 'products' | 'orders' | 'billing' | 'shop';
+export type AdminTab =
+  | 'overview'
+  | 'applications'
+  | 'shops'
+  | 'products'
+  | 'requests'
+  | 'payments';
 export type CategoryKey = 'outfit' | 'jewellery' | 'footwear' | 'bag';
 export type ProductSourceType = 'local_shop' | 'online';
 export type SourceFilterKey = 'all' | 'local_shop' | 'online';

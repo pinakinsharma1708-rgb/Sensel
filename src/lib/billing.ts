@@ -46,6 +46,8 @@ export interface ShopBillingStatus {
   cancelledDuringTrial: boolean;
   noChargeAfterTrial: boolean;
   razorpaySubscriptionId: string;
+  pendingReplacementSubscriptionId?: string;
+  pendingPlanChoice?: 'trial' | 'immediate' | null;
   lastPaymentId: string;
   lastPaidAt: string | null;
   lastFailureReason: string;
@@ -97,6 +99,8 @@ export interface CreateSubscriptionResponse {
   isTrial: boolean;
   trialDays: number;
   firstChargeDateIso: string;
+  reused?: boolean;
+  replacedSubscriptionId?: string;
 }
 
 export function getBillingStatusMeta(status: SubscriptionStatus): {
@@ -164,7 +168,7 @@ export async function createTestSubscription(
   user: User,
   shopId: string,
   consentAccepted: boolean,
-  startWithoutTrial = false,
+  planChoice: 'trial' | 'immediate',
 ): Promise<CreateSubscriptionResponse> {
   const token = await user.getIdToken();
   const res = await fetch('/api/billing/subscriptions', {
@@ -173,11 +177,37 @@ export async function createTestSubscription(
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ shopId, consentAccepted, startWithoutTrial }),
+    body: JSON.stringify({
+      shopId,
+      consentAccepted,
+      planChoice,
+      startWithoutTrial: planChoice === 'immediate',
+    }),
   });
   const data = (await res.json()) as CreateSubscriptionResponse & { error?: string };
   if (!res.ok) {
     throw new Error(data.error || 'Could not start Razorpay subscription.');
+  }
+  return data;
+}
+
+export async function endTrialAndPayNow(
+  user: User,
+  shopId: string,
+  consentAccepted: boolean,
+): Promise<CreateSubscriptionResponse> {
+  const token = await user.getIdToken();
+  const res = await fetch('/api/billing/subscriptions/end-trial', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ shopId, consentAccepted }),
+  });
+  const data = (await res.json()) as CreateSubscriptionResponse & { error?: string };
+  if (!res.ok) {
+    throw new Error(data.error || 'Could not switch from trial to immediate payment.');
   }
   return data;
 }

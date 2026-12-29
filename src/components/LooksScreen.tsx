@@ -9,7 +9,7 @@ interface LooksScreenProps {
   signals: MatchSignals;
   curationResult: CurationResult;
   contextMsg: string;
-  isLiveData: boolean;
+  totalCatalogCount: number;
   onEditPreferences: () => void;
   onUseAllAreas: () => void;
   onOpenCatalog: () => void;
@@ -28,7 +28,7 @@ export function LooksScreen({
   signals,
   curationResult,
   contextMsg,
-  isLiveData,
+  totalCatalogCount,
   onEditPreferences,
   onUseAllAreas,
   onOpenCatalog,
@@ -60,12 +60,9 @@ export function LooksScreen({
     <section>
       <div className="section-head">
         <div>
-          <h2 className="section-title">Your curated complete looks</h2>
+          <h1 className="section-title">Results</h1>
           <p className="section-sub">
-            Matched with fixed code rules.{' '}
-            {isLiveData
-              ? 'Live catalog items from local shops and online sellers.'
-              : 'Previewing clearly labelled sample data.'}
+            Coordinated looks matched to your preferences using fixed rules.
           </p>
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -161,7 +158,23 @@ export function LooksScreen({
         </div>
       )}
 
-      {curationResult.looks.length === 0 ? (
+      {totalCatalogCount === 0 ? (
+        <div className="empty-state">
+          <h2 className="empty-state-title">No products are live yet</h2>
+          <p className="empty-state-desc">
+            Once approved shops and sellers publish available products, your matched looks will
+            appear here.
+          </p>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+            <button type="button" className="btn btn-primary" onClick={onOpenCatalog}>
+              Open catalog
+            </button>
+            <button type="button" className="btn btn-outline" onClick={onEditPreferences}>
+              Edit preferences
+            </button>
+          </div>
+        </div>
+      ) : curationResult.looks.length === 0 ? (
         <div className="diagnostic-box">
           <h3>No complete look fits these rules</h3>
           <p>{curationResult.failureReason}</p>
@@ -196,9 +209,7 @@ export function LooksScreen({
                 >
                   <div className="look-header">
                     <div className="look-kicker">
-                      <span>
-                        Look {look.lookNumber} · {isLiveData ? 'Complete Set' : 'Sample Set'}
-                      </span>
+                      <span>Look {look.lookNumber}</span>
                       {look.saved && (
                         <span style={{ color: 'var(--emerald)' }}>Saved</span>
                       )}
@@ -297,9 +308,7 @@ export function LooksScreen({
                                       {item.isAffiliate ? 'Affiliate link' : 'Product link'}
                                     </a>
                                   </>
-                                ) : (
-                                  ' · Sample listing (no link)'
-                                )}
+                                ) : null}
                               </div>
                             )}
                           </div>
@@ -311,9 +320,7 @@ export function LooksScreen({
                   <div className="look-footer">
                     <div className="look-total-row">
                       <div>
-                        <div className="look-total-label">
-                          {isLiveData ? 'Estimated Total' : 'Sample Total'}
-                        </div>
+                        <div className="look-total-label">Estimated Total</div>
                         <div className="look-total-under tabular-nums">
                           {formatINR(underBudget)} under budget
                         </div>
@@ -337,7 +344,7 @@ export function LooksScreen({
                         className="btn btn-primary btn-full"
                         onClick={() => onOpenWhereToBuy(look)}
                       >
-                        Where to buy
+                        Look details
                       </button>
                       <button
                         type="button"

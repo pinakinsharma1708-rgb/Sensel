@@ -120,7 +120,7 @@ export function SellOnSenselScreen({
             {!user
               ? 'Start with step 1: sign in with Google. No payment is taken today.'
               : hasApprovedShop
-                ? 'Manage My Shop, My Products, Orders, and Billing from your portal.'
+                ? 'Manage Overview, My Products, Orders, Billing, and Shop details from your portal.'
                 : hasAnyShop
                   ? 'Check your approval status anytime from the Shopkeeper portal.'
                   : 'Fill in your shop name, area, delivery option, and categories to apply.'}
@@ -136,7 +136,7 @@ export function SellOnSenselScreen({
           {authReady && user && (
             <button type="button" className="btn btn-primary" onClick={onOpenShopPortal}>
               {hasApprovedShop
-                ? 'Open My Shop'
+                ? 'Open shopkeeper portal'
                 : hasAnyShop
                   ? 'View Application Status'
                   : 'Fill in Shop Details'}

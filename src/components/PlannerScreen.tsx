@@ -3,7 +3,6 @@ import {
   AREAS,
   BUDGET_PRESETS,
   CATEGORIES,
-  CITY_NAME,
   COLOR_PALETTE,
   OCCASIONS,
 } from '../data/marketplaceData';
@@ -15,14 +14,11 @@ import type {
   SourceFilterKey,
 } from '../types';
 
-const HERO_IMAGE = '/src/assets/images/sensel_bridal_marketplace_hero_1798478123121.jpg';
-
 interface PlannerScreenProps {
   request: ShopperRequest;
   availableAreas: string[];
   customStyleOptions: string[];
   matchingCount: number;
-  isLiveData: boolean;
   onSelectOccasion: (occ: string) => void;
   onSelectArea: (area: string) => void;
   onSelectSourceFilter: (src: SourceFilterKey) => void;
@@ -35,15 +31,19 @@ interface PlannerScreenProps {
   onSetOwnedNote: (note: string) => void;
   onReset: () => void;
   onBuildLooks: () => void;
-  onOpenSell: () => void;
 }
+
+const PLANNER_STEPS = [
+  { id: 1 as const, kicker: 'Step 1', title: 'Occasion & budget' },
+  { id: 2 as const, kicker: 'Step 2', title: 'Style & colours' },
+  { id: 3 as const, kicker: 'Step 3', title: 'Items needed' },
+];
 
 export function PlannerScreen({
   request,
   availableAreas,
   customStyleOptions,
   matchingCount,
-  isLiveData,
   onSelectOccasion,
   onSelectArea,
   onSelectSourceFilter,
@@ -56,8 +56,8 @@ export function PlannerScreen({
   onSetOwnedNote,
   onReset,
   onBuildLooks,
-  onOpenSell,
 }: PlannerScreenProps) {
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [customStyleInput, setCustomStyleInput] = useState('');
   const areaChoices = availableAreas.length > 0 ? availableAreas : AREAS;
 
@@ -68,84 +68,70 @@ export function PlannerScreen({
     setCustomStyleInput('');
   };
 
-  const scrollToPlanner = () => {
-    document.getElementById('brief-builder')?.scrollIntoView({ behavior: 'smooth' });
-  };
+  const neededCount = CATEGORIES.filter((c) => request.itemStatus[c.key] === 'need').length;
 
   return (
-    <div>
-      <section className="hero-split">
-        <div className="hero-copy">
-          <div className="hero-kicker">
-            {CITY_NAME} Wedding &amp; Festive Guide ·{' '}
-            {isLiveData ? 'Live Catalog' : 'Sample Preview'}
-          </div>
-          <h1 className="hero-title">
-            Complete wedding and festive looks built to your budget
-          </h1>
-          <p className="hero-desc">
-            Browse without signing in. Combine nearby local shops and curated online sellers by
-            occasion, neighbourhood, budget, colours, and pieces you already own—matched with
-            fixed code rules.
-          </p>
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', paddingTop: 4 }}>
-            <button type="button" className="btn btn-primary" onClick={scrollToPlanner}>
-              Build My 3 Looks
-            </button>
-            <button type="button" className="btn btn-outline" onClick={onBuildLooks}>
-              View Current Matches ({matchingCount})
-            </button>
-          </div>
-        </div>
-
-        <div className="hero-media">
-          <img
-            src={HERO_IMAGE}
-            alt="Editorial flat-lay of burgundy embroidered silk, ivory tissue dupatta, kundan choker, and silk potli on travertine stone"
-            referrerPolicy="no-referrer"
-          />
-          <div className="hero-media-caption">
-            {isLiveData
-              ? 'Editorial styling visual · Live availability managed by SENSEL admin'
-              : 'Editorial styling visual · Currently previewing clearly labelled sample data'}
-          </div>
-        </div>
-      </section>
-
-      <section className="enrol-banner" aria-label="Sell on SENSEL">
+    <section style={{ maxWidth: 920, margin: '0 auto' }}>
+      <div className="section-head">
         <div>
-          <div className="hero-kicker" style={{ marginBottom: 2 }}>
-            For Local Shops &amp; Online Sellers
-          </div>
-          <h2 className="enrol-banner-title">Sell on SENSEL: enrol your shop</h2>
-          <p className="enrol-banner-desc">
-            List your wedding and festive collection so shoppers find your pieces in complete,
-            budget-matched looks. Sign in with Google, submit your shop details, and start adding
-            products after approval and AutoPay setup.
+          <h1 className="section-title">Find my look</h1>
+          <p className="section-sub">
+            Answer three quick steps. Totals never exceed your chosen budget ceiling.
           </p>
         </div>
-        <button type="button" className="btn btn-primary" onClick={onOpenSell}>
-          Sell on SENSEL: enrol your shop
+        <button type="button" className="btn btn-soft" onClick={onReset}>
+          Clear preferences
         </button>
-      </section>
+      </div>
 
-      <section id="brief-builder">
-        <div className="section-head">
-          <div>
-            <h2 className="section-title">Choose your preferences</h2>
-            <p className="section-sub">
-              Every rule is checked in fixed code. Totals never exceed your chosen budget ceiling.
-            </p>
-          </div>
-          <button type="button" className="btn btn-soft" onClick={onReset}>
-            Clear Preferences
+      <div className="step-nav" role="tablist" aria-label="Look planner steps">
+        {PLANNER_STEPS.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            role="tab"
+            aria-selected={step === s.id}
+            className={`step-btn ${step === s.id ? 'active' : ''}`}
+            onClick={() => setStep(s.id)}
+          >
+            <span className="step-btn-kicker">{s.kicker}</span>
+            <span className="step-btn-title">{s.title}</span>
           </button>
-        </div>
+        ))}
+      </div>
 
-        <div className="planner-grid">
-          <div className="panel">
+      <div className="brief-strip" style={{ marginBottom: 18 }}>
+        <div className="meta-line">
+          <span>
+            Occasion: <strong>{request.occasion}</strong>
+          </span>
+          <span aria-hidden="true">·</span>
+          <span className="tabular-nums">
+            Budget: <strong>{formatINR(request.budget)}</strong>
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>
+            Needed: <strong>{neededCount} of 4</strong>
+          </span>
+          {request.styleWords.length > 0 && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span>
+                Style: <strong>{request.styleWords.join(', ')}</strong>
+              </span>
+            </>
+          )}
+        </div>
+        <div style={{ fontSize: 13.5, color: 'var(--ink-muted)', whiteSpace: 'nowrap' }}>
+          {matchingCount > 0 ? `${matchingCount} current match(es)` : 'Ready to search'}
+        </div>
+      </div>
+
+      <div className="panel">
+        {step === 1 && (
+          <div>
             <div className="field-head">
-              <h3 className="field-title">1. Occasion</h3>
+              <h2 className="field-title">Occasion</h2>
               <span className="field-hint">Required match</span>
             </div>
             <div className="option-group">
@@ -164,8 +150,8 @@ export function PlannerScreen({
             <hr className="panel-divider" />
 
             <div className="field-head">
-              <h3 className="field-title">2. Shop Source &amp; City Area</h3>
-              <span className="field-hint">Local shops by area or online sellers</span>
+              <h2 className="field-title">Shop source &amp; area</h2>
+              <span className="field-hint">Local shops or online sellers</span>
             </div>
             <div className="option-group" style={{ marginBottom: 12 }}>
               <button
@@ -229,7 +215,7 @@ export function PlannerScreen({
             <hr className="panel-divider" />
 
             <div className="field-head">
-              <h3 className="field-title">3. Total Budget (INR)</h3>
+              <h2 className="field-title">Total budget (INR)</h2>
               <span className="field-hint">Strict ceiling for all needed items</span>
             </div>
             <div className="budget-row">
@@ -271,12 +257,14 @@ export function PlannerScreen({
               value={Math.min(300000, Math.max(15000, request.budget))}
               onChange={(e) => onSetBudget(Number(e.target.value))}
             />
+          </div>
+        )}
 
-            <hr className="panel-divider" />
-
+        {step === 2 && (
+          <div>
             <div className="field-head">
-              <h3 className="field-title">4. Style</h3>
-              <span className="field-hint">Optional · items match selected styles</span>
+              <h2 className="field-title">Style</h2>
+              <span className="field-hint">Optional</span>
             </div>
             <div className="option-group">
               {customStyleOptions.map((st) => (
@@ -308,11 +296,11 @@ export function PlannerScreen({
                 Add
               </button>
             </div>
-          </div>
 
-          <div className="panel">
+            <hr className="panel-divider" />
+
             <div className="field-head">
-              <h3 className="field-title">5. Colours to Use</h3>
+              <h2 className="field-title">Colours to use</h2>
               <span className="field-hint">Preferred shades</span>
             </div>
             <div className="option-group">
@@ -329,8 +317,10 @@ export function PlannerScreen({
               ))}
             </div>
 
-            <div className="field-head" style={{ marginTop: 22 }}>
-              <h3 className="field-title">6. Colours to Avoid</h3>
+            <hr className="panel-divider" />
+
+            <div className="field-head">
+              <h2 className="field-title">Colours to avoid</h2>
               <span className="field-hint">Strictly excluded</span>
             </div>
             <div className="option-group">
@@ -346,11 +336,13 @@ export function PlannerScreen({
                 </button>
               ))}
             </div>
+          </div>
+        )}
 
-            <hr className="panel-divider" />
-
+        {step === 3 && (
+          <div>
             <div className="field-head">
-              <h3 className="field-title">7. Items Needed &amp; Already Owned</h3>
+              <h2 className="field-title">Items needed &amp; already owned</h2>
               <span className="field-hint">Only “Need” counts in total</span>
             </div>
             <div className="need-list">
@@ -405,18 +397,51 @@ export function PlannerScreen({
                 onChange={(e) => onSetOwnedNote(e.target.value)}
               />
             </div>
+          </div>
+        )}
 
-            <button
-              type="button"
-              className="btn btn-primary"
-              style={{ width: '100%', minHeight: 52, fontSize: 16, marginTop: 22 }}
-              onClick={onBuildLooks}
-            >
-              See 3 Complete Looks
-            </button>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 12,
+            flexWrap: 'wrap',
+            marginTop: 24,
+            paddingTop: 18,
+            borderTop: '1px solid var(--border)',
+          }}
+        >
+          <div>
+            {step > 1 ? (
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => setStep((prev) => (prev === 3 ? 2 : 1))}
+              >
+                Back
+              </button>
+            ) : (
+              <span style={{ fontSize: 13, color: 'var(--ink-muted)' }}>Step 1 of 3</span>
+            )}
+          </div>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            {step < 3 ? (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setStep((prev) => (prev === 1 ? 2 : 3))}
+              >
+                Next step
+              </button>
+            ) : (
+              <button type="button" className="btn btn-primary" onClick={onBuildLooks}>
+                See my looks
+              </button>
+            )}
           </div>
         </div>
-      </section>
-    </div>
+      </div>
+    </section>
   );
 }

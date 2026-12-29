@@ -11,10 +11,10 @@ import type { CategoryKey, ProductRecord, SourceFilterKey } from '../types';
 interface CatalogScreenProps {
   products: ProductRecord[];
   availableAreas: string[];
-  isLiveData: boolean;
   onStartFromProduct: (product: ProductRecord) => void;
   onRequestLocalItem: (product: ProductRecord) => void;
   onLinkClick: (product: ProductRecord) => void;
+  onOpenSell: () => void;
   onFilterSearch: (info: {
     sourceType: SourceFilterKey;
     area: string;
@@ -26,10 +26,10 @@ interface CatalogScreenProps {
 export function CatalogScreen({
   products,
   availableAreas,
-  isLiveData,
   onStartFromProduct,
   onRequestLocalItem,
   onLinkClick,
+  onOpenSell,
   onFilterSearch,
 }: CatalogScreenProps) {
   const [search, setSearch] = useState('');
@@ -65,110 +65,133 @@ export function CatalogScreen({
     <section>
       <div className="section-head">
         <div>
-          <h2 className="section-title">
-            {isLiveData ? 'Available catalog' : 'Sample local & online catalog'}
-          </h2>
+          <h1 className="section-title">Catalog</h1>
           <p className="section-sub">
-            {products.length} available{' '}
-            {products.length === 1 ? 'listing' : 'listings'} across local shops and online sellers.
+            {products.length > 0
+              ? `${products.length} available ${products.length === 1 ? 'listing' : 'listings'} across approved shops and online sellers.`
+              : 'Browse individual items published by approved shops and online sellers.'}
           </p>
         </div>
       </div>
 
-      <div className="catalog-toolbar">
-        <input
-          type="text"
-          aria-label="Search catalog"
-          className="text-input"
-          style={{ flex: 1, minWidth: 220 }}
-          placeholder="Search by item, colour, style, shop, or seller..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <select
-          aria-label="Filter by source"
-          className="select-input"
-          style={{ width: 170 }}
-          value={sourceFilter}
-          onChange={(e) => {
-            const next = e.target.value as SourceFilterKey;
-            setSourceFilter(next);
-            onFilterSearch({ sourceType: next, area, occasion, category });
-          }}
-        >
-          <option value="all">Local &amp; Online</option>
-          <option value="local_shop">Local Shops</option>
-          <option value="online">Online Sellers</option>
-        </select>
-        <select
-          aria-label="Filter by neighbourhood area"
-          className="select-input"
-          style={{ width: 195 }}
-          value={area}
-          onChange={(e) => {
-            const next = e.target.value;
-            setArea(next);
-            onFilterSearch({ sourceType: sourceFilter, area: next, occasion, category });
-          }}
-        >
-          {availableAreas.map((a) => (
-            <option key={a} value={a}>
-              {a}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Filter by occasion"
-          className="select-input"
-          style={{ width: 185 }}
-          value={occasion}
-          onChange={(e) => {
-            const next = e.target.value;
-            setOccasion(next);
-            onFilterSearch({ sourceType: sourceFilter, area, occasion: next, category });
-          }}
-        >
-          <option value="All Occasions">All Occasions</option>
-          {OCCASIONS.map((o) => (
-            <option key={o} value={o}>
-              {o}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="option-group" style={{ marginBottom: 24 }}>
-        <button
-          type="button"
-          className={`opt-btn ${category === 'all' ? 'selected' : ''}`}
-          onClick={() => setCategory('all')}
-        >
-          All ({products.length})
-        </button>
-        {CATEGORIES.map((c) => {
-          const count = products.filter((p) => p.category === c.key).length;
-          return (
-            <button
-              key={c.key}
-              type="button"
-              className={`opt-btn ${category === c.key ? 'selected' : ''}`}
-              onClick={() => setCategory(c.key)}
-            >
-              {c.label} ({count})
-            </button>
-          );
-        })}
-      </div>
-
-      {filtered.length === 0 ? (
-        <div
-          className="panel"
-          style={{ textAlign: 'center', color: 'var(--ink-muted)', padding: 40 }}
-        >
-          No available products match these filters. Try clearing your search or choosing{' '}
-          {ALL_AREAS_LABEL}.
+      {products.length === 0 ? (
+        <div className="empty-state">
+          <h2 className="empty-state-title">No products listed yet</h2>
+          <p className="empty-state-desc">
+            Approved shops and online sellers have not published any available items yet.
+          </p>
+          <button type="button" className="btn btn-primary" onClick={onOpenSell}>
+            Sell on SENSEL: enrol your shop
+          </button>
         </div>
       ) : (
+        <>
+          <div className="catalog-toolbar">
+            <input
+              type="text"
+              aria-label="Search catalog"
+              className="text-input"
+              style={{ flex: 1, minWidth: 220 }}
+              placeholder="Search by item, colour, style, shop, or seller..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <select
+              aria-label="Filter by source"
+              className="select-input"
+              style={{ width: 170 }}
+              value={sourceFilter}
+              onChange={(e) => {
+                const next = e.target.value as SourceFilterKey;
+                setSourceFilter(next);
+                onFilterSearch({ sourceType: next, area, occasion, category });
+              }}
+            >
+              <option value="all">Local &amp; Online</option>
+              <option value="local_shop">Local Shops</option>
+              <option value="online">Online Sellers</option>
+            </select>
+            <select
+              aria-label="Filter by neighbourhood area"
+              className="select-input"
+              style={{ width: 195 }}
+              value={area}
+              onChange={(e) => {
+                const next = e.target.value;
+                setArea(next);
+                onFilterSearch({ sourceType: sourceFilter, area: next, occasion, category });
+              }}
+            >
+              {availableAreas.map((a) => (
+                <option key={a} value={a}>
+                  {a}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Filter by occasion"
+              className="select-input"
+              style={{ width: 185 }}
+              value={occasion}
+              onChange={(e) => {
+                const next = e.target.value;
+                setOccasion(next);
+                onFilterSearch({ sourceType: sourceFilter, area, occasion: next, category });
+              }}
+            >
+              <option value="All Occasions">All Occasions</option>
+              {OCCASIONS.map((o) => (
+                <option key={o} value={o}>
+                  {o}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="option-group" style={{ marginBottom: 24 }}>
+            <button
+              type="button"
+              className={`opt-btn ${category === 'all' ? 'selected' : ''}`}
+              onClick={() => setCategory('all')}
+            >
+              All ({products.length})
+            </button>
+            {CATEGORIES.map((c) => {
+              const count = products.filter((p) => p.category === c.key).length;
+              return (
+                <button
+                  key={c.key}
+                  type="button"
+                  className={`opt-btn ${category === c.key ? 'selected' : ''}`}
+                  onClick={() => setCategory(c.key)}
+                >
+                  {c.label} ({count})
+                </button>
+              );
+            })}
+          </div>
+
+          {filtered.length === 0 ? (
+            <div className="empty-state">
+              <h2 className="empty-state-title">No matching products</h2>
+              <p className="empty-state-desc">
+                Try clearing your search or choosing {ALL_AREAS_LABEL}.
+              </p>
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => {
+                  setSearch('');
+                  setCategory('all');
+                  setSourceFilter('all');
+                  setArea(ALL_AREAS_LABEL);
+                  setOccasion('All Occasions');
+                }}
+              >
+                Reset filters
+              </button>
+            </div>
+          ) : (
         <div className="catalog-grid">
           {filtered.map((item) => {
             const safeUrl =
@@ -242,9 +265,7 @@ export function CatalogScreen({
                             {item.isAffiliate ? 'Affiliate link' : 'View product'}
                           </a>
                         </>
-                      ) : (
-                        ' · Sample listing (no link)'
-                      )}
+                      ) : null}
                     </div>
                   )}
                   <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
@@ -285,6 +306,8 @@ export function CatalogScreen({
             );
           })}
         </div>
+          )}
+        </>
       )}
     </section>
   );

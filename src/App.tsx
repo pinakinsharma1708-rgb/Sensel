@@ -4,24 +4,23 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AdminScreen } from './components/AdminScreen';
 import { CatalogScreen } from './components/CatalogScreen';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { HomeScreen } from './components/HomeScreen';
 import { LooksScreen } from './components/LooksScreen';
+import { MyRequestsScreen } from './components/MyRequestsScreen';
 import { PlannerScreen } from './components/PlannerScreen';
 import { PolicyPages, type PolicyPageKey } from './components/PolicyPages';
-import { MyRequestsModal, RequestItemModal } from './components/RequestItemModal';
+import { RequestItemModal } from './components/RequestItemModal';
+import { SavedScreen } from './components/SavedScreen';
 import { SellOnSenselScreen } from './components/SellOnSenselScreen';
 import { SellersScreen } from './components/SellersScreen';
 import { ShopkeeperScreen } from './components/ShopkeeperScreen';
-import { RefineModal, SavedLooksModal } from './components/ShopperModals';
+import { RefineModal } from './components/ShopperModals';
 import { SideNavDrawer } from './components/SideNavDrawer';
 import { WhereToBuyScreen } from './components/WhereToBuyScreen';
 import {
   ALL_AREAS_LABEL,
   AREAS,
   CITY_NAME,
-  LIVE_DATA_NOTICE,
-  SAMPLE_DATA_NOTICE,
-  SAMPLE_PRODUCTS,
-  SAMPLE_SELLERS,
   STYLE_WORDS,
 } from './data/marketplaceData';
 import { fetchPublicEligibleShops } from './lib/billing';
@@ -131,7 +130,7 @@ function loadSavedLooks(): CuratedLook[] {
 }
 
 function MarketplaceApp() {
-  const [activeView, setActiveView] = useState<ViewKey>('plan');
+  const [activeView, setActiveView] = useState<ViewKey>('home');
   const [request, setRequest] = useState<ShopperRequest>(createInitialRequest);
   const [customStyleOptions, setCustomStyleOptions] = useState<string[]>(STYLE_WORDS);
   const [signals, setSignals] = useState<MatchSignals>(createEmptySignals);
@@ -145,8 +144,8 @@ function MarketplaceApp() {
   const [hasAnyShop, setHasAnyShop] = useState(false);
   const [hasApprovedShop, setHasApprovedShop] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [shopkeeperTab, setShopkeeperTab] = useState<ShopkeeperTab>('shop');
-  const [adminTab, setAdminTab] = useState<AdminTab>('products');
+  const [shopkeeperTab, setShopkeeperTab] = useState<ShopkeeperTab>('overview');
+  const [adminTab, setAdminTab] = useState<AdminTab>('overview');
   const roleCheckSeqRef = useRef(0);
   const prevUidRef = useRef<string | null>(null);
   const initialAuthHandledRef = useRef(false);
@@ -161,9 +160,7 @@ function MarketplaceApp() {
 
   const [refineOpen, setRefineOpen] = useState(false);
   const [refineTargetLookId, setRefineTargetLookId] = useState<string | null>(null);
-  const [savedOpen, setSavedOpen] = useState(false);
   const [requestProduct, setRequestProduct] = useState<ProductRecord | null>(null);
-  const [myRequestsOpen, setMyRequestsOpen] = useState(false);
 
   const [toastMsg, setToastMsg] = useState('');
   const [toastVisible, setToastVisible] = useState(false);
@@ -222,7 +219,7 @@ function MarketplaceApp() {
         if (isAdminUrl()) {
           redirectHomeSilently();
         }
-        setActiveView((prev) => (prev === 'admin' ? 'plan' : prev));
+        setActiveView((prev) => (prev === 'admin' ? 'home' : prev));
         return;
       }
 
@@ -246,7 +243,7 @@ function MarketplaceApp() {
           if (isAdminUrl()) {
             redirectHomeSilently();
           }
-          setActiveView((prev) => (prev === 'admin' ? 'plan' : prev));
+          setActiveView((prev) => (prev === 'admin' ? 'home' : prev));
         }
       });
 
@@ -275,7 +272,7 @@ function MarketplaceApp() {
     const handlePopState = () => {
       if (isAdminUrl() && (!roleChecked || serverRole !== 'admin')) {
         redirectHomeSilently();
-        setActiveView('plan');
+        setActiveView('home');
       } else if (isAdminUrl() && serverRole === 'admin') {
         setActiveView('admin');
       }
@@ -299,11 +296,9 @@ function MarketplaceApp() {
     toastTimerRef.current = window.setTimeout(() => setToastVisible(false), 2600);
   }, []);
 
-  // Use live Firestore catalog whenever the admin has published available products
-  const isLiveData = catalogLoaded && liveProducts.length > 0;
-  const activeProducts = isLiveData ? liveProducts : SAMPLE_PRODUCTS;
-  const activeSellers =
-    isLiveData && liveShops.length > 0 ? liveShops : SAMPLE_SELLERS;
+  // Real Firestore catalog only — never show sample or placeholder records
+  const activeProducts = liveProducts;
+  const activeSellers = liveShops;
 
   // Resolve any shareable ?buy=... link strictly against available active catalog items
   useEffect(() => {
@@ -334,7 +329,7 @@ function MarketplaceApp() {
   const goToView = (view: ViewKey) => {
     if (view === 'admin' && serverRole !== 'admin') {
       redirectHomeSilently();
-      setActiveView('plan');
+      setActiveView('home');
       return;
     }
     if (view !== 'buy') {
@@ -354,7 +349,6 @@ function MarketplaceApp() {
       area: look.area || request.area,
     });
     setMissingSharedIds([]);
-    setSavedOpen(false);
     try {
       const shareUrl = buildShareLookUrl(
         look,
@@ -377,7 +371,7 @@ function MarketplaceApp() {
       look.area || request.area,
     );
     const ok = await copyTextToClipboard(shareUrl);
-    showToast(ok ? 'Shareable look link copied' : 'Open "Where to buy" to copy the link');
+    showToast(ok ? 'Shareable look link copied' : 'Open "Look details" to copy the link');
   };
 
   const toggleSaveLookObject = (target: CuratedLook) => {
@@ -617,7 +611,7 @@ function MarketplaceApp() {
             <button
               type="button"
               className="brand-wordmark"
-              onClick={() => goToView('plan')}
+              onClick={() => goToView('home')}
             >
               SENSEL
             </button>
@@ -626,24 +620,24 @@ function MarketplaceApp() {
           <nav className="nav-links" aria-label="Primary navigation">
             <button
               type="button"
-              className={`nav-link ${activeView === 'plan' ? 'active' : ''}`}
-              onClick={() => goToView('plan')}
+              className={`nav-link ${activeView === 'home' ? 'active' : ''}`}
+              onClick={() => goToView('home')}
             >
-              Plan Looks
+              Home
             </button>
             <button
               type="button"
-              className={`nav-link ${activeView === 'looks' || activeView === 'buy' ? 'active' : ''}`}
-              onClick={() => goToView('looks')}
+              className={`nav-link ${activeView === 'plan' || activeView === 'looks' || activeView === 'buy' ? 'active' : ''}`}
+              onClick={() => goToView('plan')}
             >
-              Your Looks
+              Find my look
             </button>
             <button
               type="button"
               className={`nav-link ${activeView === 'catalog' ? 'active' : ''}`}
               onClick={() => goToView('catalog')}
             >
-              Browse Catalog
+              Catalog
             </button>
             <button
               type="button"
@@ -668,9 +662,9 @@ function MarketplaceApp() {
               type="button"
               className="btn btn-primary header-saved-btn"
               style={{ minHeight: 40, padding: '8px 14px', fontSize: 13.5 }}
-              onClick={() => setSavedOpen(true)}
+              onClick={() => goToView('saved')}
             >
-              Saved ({savedLooks.length})
+              {savedLooks.length > 0 ? `Saved (${savedLooks.length})` : 'Saved'}
             </button>
             {authReady && !currentUser && (
               <button
@@ -694,7 +688,7 @@ function MarketplaceApp() {
                 onClick={() => {
                   void signOutUser().then(() => {
                     redirectHomeSilently();
-                    setActiveView('plan');
+                    setActiveView('home');
                   });
                 }}
               >
@@ -705,18 +699,25 @@ function MarketplaceApp() {
         </div>
       </header>
 
-      <div className="sample-strip">
-        {isLiveData ? LIVE_DATA_NOTICE : SAMPLE_DATA_NOTICE}
-      </div>
-
       <main className="market-container">
+        {activeView === 'home' && (
+          <HomeScreen
+            productCount={activeProducts.length}
+            shopCount={activeSellers.length}
+            catalogLoaded={catalogLoaded}
+            onFindLook={() => goToView('plan')}
+            onOpenCatalog={() => goToView('catalog')}
+            onOpenShops={() => goToView('sellers')}
+            onOpenSell={() => goToView('sell')}
+          />
+        )}
+
         {activeView === 'plan' && (
           <PlannerScreen
             request={request}
             availableAreas={availableAreas}
             customStyleOptions={customStyleOptions}
             matchingCount={curationResult.looks.length}
-            isLiveData={isLiveData}
             onSelectOccasion={(occasion) =>
               setRequest((prev) => ({ ...prev, occasion }))
             }
@@ -789,7 +790,6 @@ function MarketplaceApp() {
             }
             onReset={handleReset}
             onBuildLooks={handleBuildLooks}
-            onOpenSell={() => goToView('sell')}
           />
         )}
 
@@ -799,7 +799,7 @@ function MarketplaceApp() {
             signals={signals}
             curationResult={curationResult}
             contextMsg={contextMsg}
-            isLiveData={isLiveData}
+            totalCatalogCount={activeProducts.length}
             onEditPreferences={() => goToView('plan')}
             onUseAllAreas={() => {
               setRequest((prev) => ({ ...prev, area: ALL_AREAS_LABEL }));
@@ -826,7 +826,6 @@ function MarketplaceApp() {
             occasion={request.occasion}
             area={request.area}
             missingSharedIds={missingSharedIds}
-            isLiveData={isLiveData}
             onBackToLooks={() => goToView('looks')}
             onOpenCatalog={() => goToView('catalog')}
             onSaveLook={toggleSaveLookObject}
@@ -845,10 +844,10 @@ function MarketplaceApp() {
           <CatalogScreen
             products={activeProducts}
             availableAreas={availableAreas}
-            isLiveData={isLiveData}
             onStartFromProduct={handleStartFromProduct}
             onRequestLocalItem={(product) => setRequestProduct(product)}
             onLinkClick={handleLinkClick}
+            onOpenSell={() => goToView('sell')}
             onFilterSearch={handleCatalogFilterSearch}
           />
         )}
@@ -857,9 +856,33 @@ function MarketplaceApp() {
           <SellersScreen
             sellers={activeSellers}
             products={activeProducts}
-            isLiveData={isLiveData}
             onExploreSeller={handleExploreSeller}
             onSellerLinkClick={handleSellerLinkClick}
+            onOpenSell={() => goToView('sell')}
+          />
+        )}
+
+        {activeView === 'saved' && (
+          <SavedScreen
+            savedLooks={savedLooks}
+            onRemove={(signature) => {
+              setSavedLooks((prev) => prev.filter((l) => l.signature !== signature));
+            }}
+            onClearAll={() => {
+              setSavedLooks([]);
+              showToast('Cleared saved looks');
+            }}
+            onOpenLookDetails={handleOpenWhereToBuy}
+            onCopyShareLink={(look) => void handleCopyShareLink(look)}
+            onFindLook={() => goToView('plan')}
+          />
+        )}
+
+        {activeView === 'requests' && (
+          <MyRequestsScreen
+            user={currentUser}
+            authReady={authReady}
+            onOpenCatalog={() => goToView('catalog')}
           />
         )}
 
@@ -875,10 +898,10 @@ function MarketplaceApp() {
               });
             }}
             onOpenShopPortal={() => {
-              setShopkeeperTab(hasApprovedShop ? 'shop' : 'products');
+              setShopkeeperTab(hasApprovedShop ? 'overview' : 'shop');
               goToView('shopkeeper');
             }}
-            onBackHome={() => goToView('plan')}
+            onBackHome={() => goToView('home')}
           />
         )}
 
@@ -915,7 +938,7 @@ function MarketplaceApp() {
           <PolicyPages
             page={activeView as PolicyPageKey}
             onNavigate={(p) => goToView(p)}
-            onBackHome={() => goToView('plan')}
+            onBackHome={() => goToView('home')}
           />
         )}
       </main>
@@ -975,8 +998,6 @@ function MarketplaceApp() {
         isServerVerifiedAdmin={Boolean(roleChecked && serverRole === 'admin')}
         onClose={() => setDrawerOpen(false)}
         onNavigate={goToView}
-        onOpenSaved={() => setSavedOpen(true)}
-        onOpenMyRequests={() => setMyRequestsOpen(true)}
         onSignIn={() => {
           void signInWithGoogle().catch(() => {
             // user closed popup or cancelled sign-in
@@ -985,7 +1006,7 @@ function MarketplaceApp() {
         onSignOut={() => {
           void signOutUser().then(() => {
             redirectHomeSilently();
-            setActiveView('plan');
+            setActiveView('home');
           });
         }}
         onOpenShopkeeperSection={(nextTab) => {
@@ -1013,33 +1034,15 @@ function MarketplaceApp() {
         onWarn={showToast}
       />
 
-      <SavedLooksModal
-        open={savedOpen}
-        savedLooks={savedLooks}
-        onClose={() => setSavedOpen(false)}
-        onRemove={(signature) => {
-          setSavedLooks((prev) => prev.filter((l) => l.signature !== signature));
-        }}
-        onClearAll={() => {
-          setSavedLooks([]);
-          showToast('Cleared saved looks');
-        }}
-        onOpenWhereToBuy={handleOpenWhereToBuy}
-        onCopyShareLink={(look) => void handleCopyShareLink(look)}
-      />
-
       <RequestItemModal
         product={requestProduct}
         user={currentUser}
         onClose={() => setRequestProduct(null)}
-        onViewMyRequests={() => setMyRequestsOpen(true)}
+        onViewMyRequests={() => {
+          setRequestProduct(null);
+          goToView('requests');
+        }}
         onNotify={showToast}
-      />
-
-      <MyRequestsModal
-        open={myRequestsOpen}
-        user={currentUser}
-        onClose={() => setMyRequestsOpen(false)}
       />
 
       <div className={`toast ${toastVisible ? 'show' : ''}`}>{toastMsg}</div>

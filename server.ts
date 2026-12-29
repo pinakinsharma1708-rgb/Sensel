@@ -91,6 +91,9 @@ interface ShopSubscriptionRecord {
   shopName: string;
   ownerUid: string;
   razorpaySubscriptionId: string;
+  pendingReplacementSubscriptionId: string;
+  supersededSubscriptionIds: string[];
+  pendingPlanChoice: 'trial' | 'immediate' | null;
   razorpayPlanId: string;
   status: SubscriptionStatus;
   trialUsed: boolean;
@@ -116,6 +119,8 @@ interface ShopSubscriptionRecord {
   updatedAt: string;
   events: WebhookLogEntry[];
 }
+
+const endTrialInFlight = new Set<string>();
 
 interface BillingStore {
   cachedPlanId: string;
@@ -407,6 +412,8 @@ function buildPublicBillingPayload(
     cancelledDuringTrial: Boolean(rec?.cancelledDuringTrial),
     noChargeAfterTrial: Boolean(rec?.noChargeAfterTrial),
     razorpaySubscriptionId: rec?.razorpaySubscriptionId || '',
+    pendingReplacementSubscriptionId: rec?.pendingReplacementSubscriptionId || '',
+    pendingPlanChoice: rec?.pendingPlanChoice || null,
     lastPaymentId: rec?.lastPaymentId || '',
     lastPaidAt: rec?.lastPaidAt || null,
     lastFailureReason: rec?.lastFailureReason || '',
@@ -446,6 +453,9 @@ function applyVerifiedWebhookEvent(
       shopName: typeof notes.shopName === 'string' ? notes.shopName : shopId,
       ownerUid: typeof notes.ownerUid === 'string' ? notes.ownerUid : '',
       razorpaySubscriptionId: subscriptionId,
+      pendingReplacementSubscriptionId: '',
+      supersededSubscriptionIds: [],
+      pendingPlanChoice: notes.planChoice === 'immediate' ? 'immediate' : notes.planChoice === 'trial' ? 'trial' : null,
       razorpayPlanId: typeof sub?.plan_id === 'string' ? sub.plan_id : '',
       status: 'awaiting_autopay',
       trialUsed: false,
@@ -474,19 +484,54 @@ function applyVerifiedWebhookEvent(
     billingStore.subscriptionsByShop[shopId] = rec;
   }
 
-  if (subscriptionId) {
-    rec.razorpaySubscriptionId = subscriptionId;
-    billingStore.shopIdByRazorpaySubId[subscriptionId] = shopId;
-  }
+  // Normalize older persisted records
+  if (!Array.isArray(rec.supersededSubscriptionIds)) rec.supersededSubscriptionIds = [];
+  if (typeof rec.pendingReplacementSubscriptionId !== 'string') rec.pendingReplacementSubscriptionId = '';
 
   const nowIso = new Date().toISOString();
   const paymentId = typeof pay?.id === 'string' ? pay.id : '';
+  const isSuperseded = Boolean(subscriptionId && rec.supersededSubscriptionIds.includes(subscriptionId));
+  const isReplacement = Boolean(
+    subscriptionId && rec.pendingReplacementSubscriptionId && subscriptionId === rec.pendingReplacementSubscriptionId,
+  );
+
+  // Guard against late webhooks from an old trial subscription cancelled during "End trial and pay now"
+  if (isSuperseded) {
+    const summary = `Superseded subscription ${subscriptionId} (${eventName}) — ignored so replacement billing stays intact`;
+    const logEntry: WebhookLogEntry = {
+      eventId,
+      event: eventName,
+      shopId,
+      subscriptionId,
+      paymentId,
+      receivedAt: nowIso,
+      summary,
+    };
+    rec.events = [logEntry, ...rec.events].slice(0, 50);
+    billingStore.recentEvents = [logEntry, ...billingStore.recentEvents].slice(0, 200);
+    billingStore.processedEventIds.push(eventId);
+    if (billingStore.processedEventIds.length > 500) {
+      billingStore.processedEventIds = billingStore.processedEventIds.slice(-500);
+    }
+    rec.updatedAt = nowIso;
+    persistBillingStore();
+    return { handled: true, shopId, summary };
+  }
+
+  if (subscriptionId) {
+    if (!isReplacement) {
+      rec.razorpaySubscriptionId = subscriptionId;
+    }
+    billingStore.shopIdByRazorpaySubId[subscriptionId] = shopId;
+  }
+
   let summary = eventName;
 
   switch (eventName) {
     case 'subscription.authenticated': {
       rec.lastFailureReason = '';
-      if (!rec.trialUsed) {
+      const isImmediatePlan = isReplacement || rec.pendingPlanChoice === 'immediate' || notes.planChoice === 'immediate';
+      if (!isImmediatePlan && !rec.trialUsed) {
         const startAtIso = unixToIso(sub?.start_at) || new Date(Date.now() + TRIAL_MS).toISOString();
         rec.status = 'trial_active';
         rec.trialUsed = true;
@@ -494,19 +539,28 @@ function applyVerifiedWebhookEvent(
         rec.trialEndsAt = startAtIso;
         rec.scheduledFirstChargeAt = startAtIso;
         rec.accessUntil = startAtIso;
+        rec.pendingPlanChoice = null;
         summary = `AutoPay authorised · 7-day free trial started (ends ${startAtIso.slice(0, 10)})`;
+      } else if (isImmediatePlan) {
+        // Immediate subscription waits for subscription.activated / subscription.charged confirmation.
+        summary = 'AutoPay authorised · Awaiting immediate Rs 999 payment confirmation';
       } else {
-        rec.status = 'active';
-        rec.currentPeriodEnd = unixToIso(sub?.current_end) || rec.currentPeriodEnd;
-        summary = 'AutoPay authorised · Subscription active';
+        summary = 'AutoPay authorised · Awaiting payment confirmation';
       }
       break;
     }
     case 'subscription.activated':
     case 'subscription.charged': {
+      if (isReplacement) {
+        rec.razorpaySubscriptionId = subscriptionId;
+        rec.pendingReplacementSubscriptionId = '';
+      }
       rec.status = 'active';
       rec.trialUsed = true;
+      rec.pendingPlanChoice = null;
       rec.cancelPending = false;
+      rec.cancelledDuringTrial = false;
+      rec.noChargeAfterTrial = false;
       rec.lastFailureReason = '';
       rec.lastFailureAt = null;
       rec.currentPeriodEnd = unixToIso(sub?.current_end) || rec.currentPeriodEnd;
@@ -528,6 +582,9 @@ function applyVerifiedWebhookEvent(
       break;
     }
     case 'subscription.cancelled': {
+      if (isReplacement) {
+        rec.pendingReplacementSubscriptionId = '';
+      }
       const nowMs = Date.now();
       const inTrial = Boolean(rec.trialEndsAt && nowMs < Date.parse(rec.trialEndsAt));
       rec.status = 'cancelled';
@@ -683,9 +740,10 @@ async function startServer(): Promise<void> {
       res.status(401).json({ error: 'Verified Google sign-in required.' });
       return;
     }
-    const { shopId, consentAccepted, startWithoutTrial } = (req.body || {}) as {
+    const { shopId, consentAccepted, planChoice, startWithoutTrial } = (req.body || {}) as {
       shopId?: string;
       consentAccepted?: boolean;
+      planChoice?: 'trial' | 'immediate';
       startWithoutTrial?: boolean;
     };
     const cleanShopId = String(shopId || '').trim();
@@ -724,23 +782,100 @@ async function startServer(): Promise<void> {
     }
 
     const existing = billingStore.subscriptionsByShop[cleanShopId];
-    if (existing && (existing.status === 'trial_active' || existing.status === 'active')) {
-      res.status(409).json({ error: 'This shop already has an active trial or subscription.' });
+    if (existing?.status === 'active') {
+      res.status(409).json({ error: 'This shop already has an active subscription.' });
+      return;
+    }
+    if (existing?.status === 'trial_active') {
+      res.status(409).json({
+        error:
+          'This shop is already on a 7-day free trial. Use "End trial and pay now" to switch to immediate billing without duplicate charges.',
+      });
       return;
     }
 
     const trialEligible = !existing?.trialUsed;
-    if (!trialEligible && startWithoutTrial !== true) {
+    const chosenPlan: 'trial' | 'immediate' =
+      planChoice === 'immediate' || startWithoutTrial === true
+        ? 'immediate'
+        : planChoice === 'trial'
+          ? 'trial'
+          : trialEligible
+            ? 'trial'
+            : 'immediate';
+
+    if (chosenPlan === 'trial' && !trialEligible) {
       res.status(409).json({
-        error: 'One free trial per shop has already been used.',
+        error: 'One free trial per shop has already been used. Choose "Subscribe now" instead.',
         trialAlreadyUsed: true,
       });
       return;
     }
 
+    // Reuse existing pending subscription for the same plan choice to avoid duplicate subscriptions.
+    if (
+      existing &&
+      existing.status === 'awaiting_autopay' &&
+      existing.razorpaySubscriptionId &&
+      existing.pendingPlanChoice === chosenPlan &&
+      (!existing.supersededSubscriptionIds ||
+        !existing.supersededSubscriptionIds.includes(existing.razorpaySubscriptionId))
+    ) {
+      res.status(200).json({
+        keyId: cfg.keyId,
+        subscriptionId: existing.razorpaySubscriptionId,
+        shopId: cleanShopId,
+        shopName: shopCheck.shop.name,
+        monthlyAmount: MONTHLY_PRICE_INR,
+        gstPercent: cfg.gstPercent,
+        gstAmount: cfg.gstAmount,
+        totalMonthly: cfg.totalMonthly,
+        isTrial: chosenPlan === 'trial',
+        trialDays: chosenPlan === 'trial' ? TRIAL_DAYS : 0,
+        firstChargeDateIso:
+          existing.scheduledFirstChargeAt ||
+          new Date(Date.now() + (chosenPlan === 'trial' ? TRIAL_MS : 0)).toISOString(),
+        reused: true,
+      });
+      return;
+    }
+
     try {
+      // If switching from an awaiting_autopay subscription with a different plan choice, cancel the old one first.
+      const supersededList = Array.isArray(existing?.supersededSubscriptionIds)
+        ? [...existing.supersededSubscriptionIds]
+        : [];
+      if (
+        existing &&
+        existing.status === 'awaiting_autopay' &&
+        existing.razorpaySubscriptionId &&
+        !supersededList.includes(existing.razorpaySubscriptionId)
+      ) {
+        const cancelOld = await razorpayFetch(
+          'POST',
+          `/subscriptions/${encodeURIComponent(existing.razorpaySubscriptionId)}/cancel`,
+          { cancel_at_cycle_end: 0 },
+        );
+        if (!cancelOld.ok) {
+          const checkOld = await razorpayFetch(
+            'GET',
+            `/subscriptions/${encodeURIComponent(existing.razorpaySubscriptionId)}`,
+          );
+          const oldSt = String(checkOld.data.status || '');
+          if (!['cancelled', 'completed', 'expired'].includes(oldSt)) {
+            res.status(502).json({
+              error:
+                'Could not cancel the previous pending subscription before switching plans. Please try again.',
+            });
+            return;
+          }
+        }
+        supersededList.push(existing.razorpaySubscriptionId);
+      }
+
       const planId = await ensureRazorpayPlan();
-      const startAtUnix = trialEligible ? Math.floor(Date.now() / 1000) + TRIAL_SECONDS : undefined;
+      const startAtUnix =
+        chosenPlan === 'trial' ? Math.floor(Date.now() / 1000) + TRIAL_SECONDS : undefined;
       const createBody: Record<string, unknown> = {
         plan_id: planId,
         total_count: 120,
@@ -751,6 +886,7 @@ async function startServer(): Promise<void> {
           shopId: cleanShopId,
           shopName: shopCheck.shop.name.slice(0, 80),
           ownerUid: caller.uid,
+          planChoice: chosenPlan,
           mode: 'test',
         },
       };
@@ -774,6 +910,9 @@ async function startServer(): Promise<void> {
         shopName: shopCheck.shop.name,
         ownerUid: caller.uid,
         razorpaySubscriptionId: subId,
+        pendingReplacementSubscriptionId: '',
+        supersededSubscriptionIds: supersededList,
+        pendingPlanChoice: chosenPlan,
         razorpayPlanId: planId,
         // Never mark active/trial_active here: ONLY signature-verified webhooks change status.
         status: 'awaiting_autopay',
@@ -814,14 +953,188 @@ async function startServer(): Promise<void> {
         gstPercent: cfg.gstPercent,
         gstAmount: cfg.gstAmount,
         totalMonthly: cfg.totalMonthly,
-        isTrial: trialEligible,
-        trialDays: trialEligible ? TRIAL_DAYS : 0,
+        isTrial: chosenPlan === 'trial',
+        trialDays: chosenPlan === 'trial' ? TRIAL_DAYS : 0,
         firstChargeDateIso: firstChargeIso,
       });
     } catch (err) {
       res.status(502).json({
         error: err instanceof Error ? err.message : 'Unable to start Razorpay subscription.',
       });
+    }
+  });
+
+  // Path 3: "End trial and pay now" — cancels scheduled trial subscription FIRST to prevent double charge,
+  // reuses any in-flight replacement subscription, and waits for verified webhook to activate.
+  app.post('/api/billing/subscriptions/end-trial', async (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const caller = await verifyCaller(req);
+    if (!caller || !caller.emailVerified) {
+      res.status(401).json({ error: 'Verified Google sign-in required.' });
+      return;
+    }
+    const { shopId, consentAccepted } = (req.body || {}) as {
+      shopId?: string;
+      consentAccepted?: boolean;
+    };
+    const cleanShopId = String(shopId || '').trim();
+    if (!isValidShopId(cleanShopId)) {
+      res.status(400).json({ error: 'Valid shopId is required.' });
+      return;
+    }
+    if (consentAccepted !== true) {
+      res.status(400).json({ error: 'You must accept the payment consent checkbox first.' });
+      return;
+    }
+    const shopCheck = await fetchShopViaCallerToken(caller.idToken, cleanShopId);
+    if (!shopCheck.ok) {
+      res.status(shopCheck.status).json({ error: shopCheck.error });
+      return;
+    }
+    if (shopCheck.shop.ownerUid !== caller.uid) {
+      res.status(403).json({ error: 'Only the shop owner can switch billing.' });
+      return;
+    }
+    if (!shopCheck.shop.approved) {
+      res.status(400).json({ error: 'Your shop must be approved before changing plans.' });
+      return;
+    }
+    const cfg = getRazorpayConfig();
+    if (!cfg.configured) {
+      res.status(503).json({
+        error: 'Razorpay TEST keys are not configured on the server yet.',
+      });
+      return;
+    }
+
+    if (endTrialInFlight.has(cleanShopId)) {
+      res.status(409).json({
+        error: 'A plan switch is already in progress for this shop. Please wait a moment.',
+      });
+      return;
+    }
+
+    const rec = billingStore.subscriptionsByShop[cleanShopId];
+    if (!rec) {
+      res.status(404).json({ error: 'No active trial found for this shop.' });
+      return;
+    }
+    if (rec.status === 'active') {
+      res.status(409).json({ error: 'This shop already has an active paid subscription.' });
+      return;
+    }
+    if (rec.status !== 'trial_active' && !rec.pendingReplacementSubscriptionId) {
+      res.status(409).json({
+        error: 'Only a shop currently in a free trial can use "End trial and pay now".',
+      });
+      return;
+    }
+
+    endTrialInFlight.add(cleanShopId);
+    try {
+      // Idempotency: if a replacement immediate subscription already exists, reuse it instead of creating a second one.
+      if (rec.pendingReplacementSubscriptionId) {
+        res.status(200).json({
+          keyId: cfg.keyId,
+          subscriptionId: rec.pendingReplacementSubscriptionId,
+          replacedSubscriptionId: rec.razorpaySubscriptionId,
+          reused: true,
+          shopId: cleanShopId,
+          shopName: shopCheck.shop.name,
+          monthlyAmount: MONTHLY_PRICE_INR,
+          gstPercent: cfg.gstPercent,
+          gstAmount: cfg.gstAmount,
+          totalMonthly: cfg.totalMonthly,
+          isTrial: false,
+          trialDays: 0,
+          firstChargeDateIso: new Date().toISOString(),
+        });
+        return;
+      }
+
+      if (!Array.isArray(rec.supersededSubscriptionIds)) rec.supersededSubscriptionIds = [];
+      const oldSubId = rec.razorpaySubscriptionId;
+
+      // Step 1: Cancel the scheduled trial subscription FIRST so it can never charge Rs 999 later.
+      if (oldSubId && !rec.supersededSubscriptionIds.includes(oldSubId)) {
+        const cancelRes = await razorpayFetch(
+          'POST',
+          `/subscriptions/${encodeURIComponent(oldSubId)}/cancel`,
+          { cancel_at_cycle_end: 0 },
+        );
+        if (!cancelRes.ok) {
+          const checkOld = await razorpayFetch('GET', `/subscriptions/${encodeURIComponent(oldSubId)}`);
+          const oldStatus = String(checkOld.data.status || '');
+          if (!['cancelled', 'completed', 'expired'].includes(oldStatus)) {
+            res.status(502).json({
+              error:
+                'Could not cancel the scheduled trial subscription first. No new charge was created so you will not be charged twice.',
+            });
+            return;
+          }
+        }
+        // Mark superseded BEFORE creating replacement so any late cancelled webhook won't disrupt the new subscription.
+        rec.supersededSubscriptionIds.push(oldSubId);
+        rec.noChargeAfterTrial = true;
+        persistBillingStore();
+      }
+
+      // Step 2: Create ONE immediate subscription (no start_at -> charges Rs 999 immediately in Checkout).
+      const planId = await ensureRazorpayPlan();
+      const created = await razorpayFetch('POST', '/subscriptions', {
+        plan_id: planId,
+        total_count: 120,
+        quantity: 1,
+        customer_notify: 1,
+        notes: {
+          shopId: cleanShopId,
+          shopName: shopCheck.shop.name.slice(0, 80),
+          ownerUid: caller.uid,
+          planChoice: 'immediate',
+          replacesSubscriptionId: oldSubId,
+          mode: 'test',
+        },
+      });
+      if (!created.ok || typeof created.data.id !== 'string') {
+        const errObj = created.data.error as { description?: string } | undefined;
+        res.status(502).json({
+          error:
+            errObj?.description ||
+            'Your scheduled trial was cancelled to prevent double charging, but the new subscription could not be created. Please click "Subscribe now" to finish.',
+        });
+        return;
+      }
+
+      const newSubId = created.data.id;
+      const nowIso = new Date().toISOString();
+      rec.pendingReplacementSubscriptionId = newSubId;
+      rec.pendingPlanChoice = 'immediate';
+      rec.consentAcceptedAt = nowIso;
+      rec.updatedAt = nowIso;
+      billingStore.shopIdByRazorpaySubId[newSubId] = cleanShopId;
+      persistBillingStore();
+
+      res.status(200).json({
+        keyId: cfg.keyId,
+        subscriptionId: newSubId,
+        replacedSubscriptionId: oldSubId,
+        reused: false,
+        shopId: cleanShopId,
+        shopName: shopCheck.shop.name,
+        monthlyAmount: MONTHLY_PRICE_INR,
+        gstPercent: cfg.gstPercent,
+        gstAmount: cfg.gstAmount,
+        totalMonthly: cfg.totalMonthly,
+        isTrial: false,
+        trialDays: 0,
+        firstChargeDateIso: nowIso,
+      });
+    } catch (err) {
+      res.status(502).json({
+        error: err instanceof Error ? err.message : 'Unable to switch from trial to paid plan.',
+      });
+    } finally {
+      endTrialInFlight.delete(cleanShopId);
     }
   });
 

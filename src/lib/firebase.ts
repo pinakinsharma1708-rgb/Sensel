@@ -403,67 +403,6 @@ export async function importProductsBatch(
   }
 }
 
-export async function seedStarterSampleDocs(
-  shops: SellerRecord[],
-  products: ProductRecord[],
-): Promise<void> {
-  try {
-    const batch = writeBatch(db);
-    // Bounded to <= 10 docs total per explicit admin action
-    for (const s of shops.slice(0, 4)) {
-      batch.set(doc(db, 'shops', slugifyDocId('smp-shop', s.id)), {
-        sourceType: s.sourceType,
-        name: s.name,
-        area: s.area,
-        city: s.city,
-        delivers: s.delivers,
-        websiteUrl: s.websiteUrl || '',
-        specialty: s.specialty,
-        categories: s.categories,
-        ownerUid: '',
-        ownerEmail: '',
-        approved: true,
-        active: true,
-        isSample: true,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    }
-    for (const p of products.slice(0, 6)) {
-      batch.set(doc(db, 'products', slugifyDocId('smp-prd', p.id)), {
-        sku: p.sku,
-        sourceType: p.sourceType,
-        shopId: slugifyDocId('smp-shop', p.shopId),
-        ownerUid: '',
-        shopName: p.shopName,
-        area: p.area,
-        delivers: p.delivers,
-        sellerName: p.sourceType === 'online' ? p.sellerName : '',
-        productUrl:
-          p.sourceType === 'online'
-            ? p.productUrl || 'https://example.com/sample-product'
-            : '',
-        isAffiliate: p.sourceType === 'online' ? Boolean(p.isAffiliate) : false,
-        category: p.category,
-        subtype: p.subtype,
-        name: p.name,
-        price: p.price,
-        color: p.color,
-        occasions: p.occasions,
-        styles: p.styles,
-        available: true,
-        approved: true,
-        isSample: true,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    }
-    await batch.commit();
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, 'products');
-  }
-}
-
 function mapItemRequestDoc(
   id: string,
   data: Record<string, unknown>,

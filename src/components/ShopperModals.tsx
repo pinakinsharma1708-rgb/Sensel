@@ -162,7 +162,7 @@ export function SavedLooksModal({
               color: 'var(--ink-muted)',
             }}
           >
-            <span>Stored locally in your browser · Sample data listings</span>
+            <span>Stored locally in your browser</span>
             <button
               type="button"
               className="btn btn-soft"

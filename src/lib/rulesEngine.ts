@@ -271,7 +271,7 @@ export function curateLooksWithRules(
     const list = (availByCat[cat.key] || []).filter((p) => !avoidSet.has(p.color));
     if (list.length === 0) {
       return baseEmpty(
-        `All remaining "${cat.label}" sample items in ${isAreaFiltered ? request.area : 'this city'} fall under your avoided colour(s): ${Array.from(avoidSet).join(', ')}.`,
+        `All remaining "${cat.label}" items in ${isAreaFiltered ? request.area : 'this city'} fall under your avoided colour(s): ${Array.from(avoidSet).join(', ')}.`,
       );
     }
     nonAvoidedByCat[cat.key] = list;
@@ -285,7 +285,7 @@ export function curateLooksWithRules(
     );
     if (list.length === 0) {
       return baseEmpty(
-        `No remaining sample "${cat.label}" items match "${request.occasion}"${isAreaFiltered ? ` in ${request.area}` : ''}. Try switching Area or clearing excluded items.`,
+        `No remaining "${cat.label}" items match "${request.occasion}"${isAreaFiltered ? ` in ${request.area}` : ''}. Try switching Area or clearing excluded items.`,
       );
     }
     occasionByCat[cat.key] = list;
@@ -302,7 +302,7 @@ export function curateLooksWithRules(
     );
     if (list.length === 0) {
       return baseEmpty(
-        `No remaining sample "${cat.label}" items for "${request.occasion}"${isAreaFiltered ? ` in ${request.area}` : ''} match the selected style words.`,
+        `No remaining "${cat.label}" items for "${request.occasion}"${isAreaFiltered ? ` in ${request.area}` : ''} match the selected style words.`,
       );
     }
     styleByCat[cat.key] = list;
@@ -321,7 +321,7 @@ export function curateLooksWithRules(
             : pool;
         if (list.length === 0) {
           return baseEmpty(
-            `No remaining sample Outfit matches "${request.occasion}", your style words, and preferred colour(s) [${activeUseColors.join(', ')}]${isAreaFiltered ? ` in ${request.area}` : ''}.`,
+            `No remaining Outfit matches "${request.occasion}", your style words, and preferred colour(s) [${activeUseColors.join(', ')}]${isAreaFiltered ? ` in ${request.area}` : ''}.`,
           );
         }
         colorByCat[cat.key] = list;
@@ -331,7 +331,7 @@ export function curateLooksWithRules(
         );
         if (list.length === 0) {
           return baseEmpty(
-            `No remaining sample "${cat.label}" coordinates with your colour preferences for "${request.occasion}"${isAreaFiltered ? ` in ${request.area}` : ''}.`,
+            `No remaining "${cat.label}" coordinates with your colour preferences for "${request.occasion}"${isAreaFiltered ? ` in ${request.area}` : ''}.`,
           );
         }
         colorByCat[cat.key] = list;
@@ -353,7 +353,7 @@ export function curateLooksWithRules(
       .map((x) => `${x.label}: ${x.item.name} (${formatINR(x.item.price)})`)
       .join(' + ');
     return baseEmpty(
-      `No complete look fits within your ${formatINR(effectiveBudget)} budget ceiling. The lowest-priced matching sample combination totals ${formatINR(minPossibleTotal)} (${breakdown}), which is ${formatINR(minPossibleTotal - effectiveBudget)} over budget.`,
+      `No complete look fits within your ${formatINR(effectiveBudget)} budget ceiling. The lowest-priced matching combination totals ${formatINR(minPossibleTotal)} (${breakdown}), which is ${formatINR(minPossibleTotal - effectiveBudget)} over budget.`,
     );
   }
 
@@ -433,7 +433,7 @@ export function curateLooksWithRules(
 
   if (validCombos.length === 0) {
     return baseEmpty(
-      `Matching sample items exist individually, but no colour-coordinated combination fits within ${formatINR(effectiveBudget)}.`,
+      `Matching items exist individually, but no colour-coordinated combination fits within ${formatINR(effectiveBudget)}.`,
     );
   }
 

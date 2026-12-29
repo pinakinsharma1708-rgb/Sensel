@@ -6,8 +6,6 @@ import {
   CATEGORIES,
   COLOR_PALETTE,
   OCCASIONS,
-  SAMPLE_PRODUCTS,
-  SAMPLE_SELLERS,
   STYLE_WORDS,
 } from '../data/marketplaceData';
 import {
@@ -24,7 +22,6 @@ import {
   savePaymentAdmin,
   saveProductDoc,
   saveShopDoc,
-  seedStarterSampleDocs,
   signOutUser,
   updateItemRequestStatusAdmin,
 } from '../lib/firebase';
@@ -145,7 +142,10 @@ export function AdminScreen({
   onNotify,
 }: AdminScreenProps) {
   const isAdmin = Boolean(authReady && user && serverVerifiedAdmin);
-  const [internalTab, setInternalTab] = useState<AdminTab>('products');
+  const [internalTab, setInternalTab] = useState<AdminTab>('overview');
+  const [productSubTab, setProductSubTab] = useState<'list' | 'form' | 'import'>('list');
+  const [shopSubTab, setShopSubTab] = useState<'list' | 'form'>('list');
+  const [paymentSubTab, setPaymentSubTab] = useState<'list' | 'form'>('list');
   const tab = activeTab ?? internalTab;
   const setTab = (next: AdminTab) => {
     setInternalTab(next);
@@ -506,33 +506,21 @@ export function AdminScreen({
     }
   };
 
-  const handleSeedStarter = async () => {
-    setSaving(true);
-    setErrorMsg('');
-    try {
-      await seedStarterSampleDocs(SAMPLE_SELLERS, SAMPLE_PRODUCTS);
-      onNotify('Seeded 4 sample shops and 6 sample products');
-      await loadAdminData();
-      onCatalogChanged();
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to seed starter data.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
   if (!authReady || !user || !isAdmin) {
     return null;
   }
 
   const validImportCount = parsedRows.filter((r) => r.valid).length;
   const invalidImportCount = parsedRows.length - validImportCount;
+  const pendingShops = shops.filter((s) => !s.approved);
+  const sampleFlaggedShops = shops.filter((s) => Boolean(s.isSample));
+  const sampleFlaggedProducts = products.filter((p) => Boolean(p.isSample));
 
   return (
     <section>
       <div className="section-head">
         <div>
-          <h2 className="section-title">Admin catalog manager</h2>
+          <h1 className="section-title">Admin</h1>
           <p className="section-sub">
             Signed in as <strong>{user.email}</strong> · Database:{' '}
             <code style={{ fontSize: 12.5 }}>{DATABASE_INFO.firestoreDatabaseId}</code>
@@ -559,174 +547,321 @@ export function AdminScreen({
         </div>
       )}
 
-      <div
-        className="panel"
-        style={{
-          marginBottom: 22,
-          padding: 18,
-          background: '#fcfaf7',
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'baseline',
-            flexWrap: 'wrap',
-            gap: 8,
-            marginBottom: 14,
-          }}
+      <div className="subtabs" role="tablist" aria-label="Admin sections">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'overview'}
+          className={`subtab-btn ${tab === 'overview' ? 'active' : ''}`}
+          onClick={() => setTab('overview')}
         >
-          <h3 style={{ margin: 0, fontSize: 21, fontWeight: 600 }}>
-            Anonymous activity counts
-          </h3>
-          <span style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
-            Recorded without personal details (no names, emails, phones, or typed search text)
-          </span>
-        </div>
-
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))',
-            gap: 12,
-          }}
+          Overview
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'applications'}
+          className={`subtab-btn ${tab === 'applications' ? 'active' : ''}`}
+          onClick={() => setTab('applications')}
         >
-          <div
-            style={{
-              background: 'var(--surface)',
-              border: '1px solid var(--border)',
-              borderRadius: 10,
-              padding: '12px 14px',
-            }}
-          >
-            <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>Searches</div>
-            <div
-              className="tabular-nums"
-              style={{ fontSize: 28, fontWeight: 700, color: 'var(--brand)', lineHeight: 1.2 }}
-            >
-              {activity ? activity.searches : loading ? '…' : '0'}
+          {pendingShops.length > 0 ? `Applications (${pendingShops.length})` : 'Applications'}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'shops'}
+          className={`subtab-btn ${tab === 'shops' ? 'active' : ''}`}
+          onClick={() => setTab('shops')}
+        >
+          {shops.length > 0 ? `Shops (${shops.length})` : 'Shops'}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'products'}
+          className={`subtab-btn ${tab === 'products' ? 'active' : ''}`}
+          onClick={() => setTab('products')}
+        >
+          {products.length > 0 ? `Products (${products.length})` : 'Products'}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'requests'}
+          className={`subtab-btn ${tab === 'requests' ? 'active' : ''}`}
+          onClick={() => setTab('requests')}
+        >
+          {requests.length > 0 ? `Requests (${requests.length})` : 'Requests'}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'payments'}
+          className={`subtab-btn ${tab === 'payments' ? 'active' : ''}`}
+          onClick={() => setTab('payments')}
+        >
+          {payments.length > 0 ? `Payments (${payments.length})` : 'Payments'}
+        </button>
+      </div>
+
+      {tab === 'overview' && (
+        <div style={{ display: 'grid', gap: 20 }}>
+          <div className="stat-grid" style={{ marginBottom: 0 }}>
+            <div className="stat-card">
+              <div className="stat-label">Pending applications</div>
+              <div className="stat-value">{pendingShops.length}</div>
+            </div>
+            <div className="stat-card">
+              <div className="stat-label">Shops</div>
+              <div className="stat-value">{shops.length}</div>
+            </div>
+            <div className="stat-card">
+              <div className="stat-label">Products</div>
+              <div className="stat-value">{products.length}</div>
+            </div>
+            <div className="stat-card">
+              <div className="stat-label">Requests</div>
+              <div className="stat-value">{requests.length}</div>
+            </div>
+            <div className="stat-card">
+              <div className="stat-label">Payments</div>
+              <div className="stat-value">{payments.length}</div>
             </div>
           </div>
 
           <div
+            className="panel"
             style={{
-              background: 'var(--surface)',
-              border: '1px solid var(--border)',
-              borderRadius: 10,
-              padding: '12px 14px',
+              padding: 18,
+              background: '#fcfaf7',
             }}
           >
-            <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>Link clicks</div>
-            <div
-              className="tabular-nums"
-              style={{ fontSize: 28, fontWeight: 700, color: 'var(--ink)', lineHeight: 1.2 }}
-            >
-              {activity ? activity.linkClicks : loading ? '…' : '0'}
-            </div>
-            {activity && activity.affiliateClicks > 0 && (
-              <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
-                {activity.affiliateClicks} affiliate link click(s)
-              </div>
-            )}
-          </div>
-
-          <div
-            style={{
-              background: 'var(--surface)',
-              border: '1px solid var(--border)',
-              borderRadius: 10,
-              padding: '12px 14px',
-            }}
-          >
-            <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>Order requests</div>
-            <div
-              className="tabular-nums"
-              style={{ fontSize: 28, fontWeight: 700, color: 'var(--emerald)', lineHeight: 1.2 }}
-            >
-              {activity ? activity.orderRequests : loading ? '…' : '0'}
-            </div>
-            <div style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
-              Anonymous event total ({requests.length} saved record(s))
-            </div>
-          </div>
-        </div>
-
-        {activity &&
-          (activity.topOccasions.length > 0 || activity.topAreas.length > 0) && (
             <div
               style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                gap: 14,
-                marginTop: 14,
-                paddingTop: 12,
-                borderTop: '1px solid var(--border)',
-                fontSize: 13,
-                color: 'var(--ink-muted)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'baseline',
+                flexWrap: 'wrap',
+                gap: 8,
+                marginBottom: 14,
               }}
             >
-              {activity.topOccasions.length > 0 && (
-                <div>
-                  <strong style={{ color: 'var(--ink)' }}>Top searched occasions:</strong>{' '}
-                  {activity.topOccasions
-                    .map((item) => `${item.label} (${item.count})`)
-                    .join(' · ')}
+              <h3 style={{ margin: 0, fontSize: 21, fontWeight: 600 }}>
+                Anonymous activity counts
+              </h3>
+              <span style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
+                Recorded without personal details (no names, emails, phones, or typed search text)
+              </span>
+            </div>
+
+            <div className="stat-grid" style={{ marginBottom: 0 }}>
+              <div className="stat-card">
+                <div className="stat-label">Searches</div>
+                <div className="stat-value" style={{ color: 'var(--brand)' }}>
+                  {activity ? activity.searches : loading ? '…' : '0'}
+                </div>
+              </div>
+              <div className="stat-card">
+                <div className="stat-label">Link clicks</div>
+                <div className="stat-value">
+                  {activity ? activity.linkClicks : loading ? '…' : '0'}
+                </div>
+                {activity && activity.affiliateClicks > 0 && (
+                  <div style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 4 }}>
+                    {activity.affiliateClicks} affiliate link click(s)
+                  </div>
+                )}
+              </div>
+              <div className="stat-card">
+                <div className="stat-label">Order requests</div>
+                <div className="stat-value" style={{ color: 'var(--emerald)' }}>
+                  {activity ? activity.orderRequests : loading ? '…' : '0'}
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 4 }}>
+                  Anonymous event total ({requests.length} saved record(s))
+                </div>
+              </div>
+            </div>
+
+            {activity &&
+              (activity.topOccasions.length > 0 || activity.topAreas.length > 0) && (
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                    gap: 14,
+                    marginTop: 14,
+                    paddingTop: 12,
+                    borderTop: '1px solid var(--border)',
+                    fontSize: 13,
+                    color: 'var(--ink-muted)',
+                  }}
+                >
+                  {activity.topOccasions.length > 0 && (
+                    <div>
+                      <strong style={{ color: 'var(--ink)' }}>Top searched occasions:</strong>{' '}
+                      {activity.topOccasions
+                        .map((item) => `${item.label} (${item.count})`)
+                        .join(' · ')}
+                    </div>
+                  )}
+                  {activity.topAreas.length > 0 && (
+                    <div>
+                      <strong style={{ color: 'var(--ink)' }}>Top searched areas:</strong>{' '}
+                      {activity.topAreas
+                        .map((item) => `${item.label} (${item.count})`)
+                        .join(' · ')}
+                    </div>
+                  )}
                 </div>
               )}
-              {activity.topAreas.length > 0 && (
-                <div>
-                  <strong style={{ color: 'var(--ink)' }}>Top searched areas:</strong>{' '}
-                  {activity.topAreas
-                    .map((item) => `${item.label} (${item.count})`)
-                    .join(' · ')}
+          </div>
+
+          {(sampleFlaggedShops.length > 0 || sampleFlaggedProducts.length > 0) && (
+            <div className="panel" style={{ borderColor: '#dfc99b', background: '#fffcf5' }}>
+              <h3 style={{ margin: '0 0 6px', fontSize: 20, fontWeight: 600 }}>
+                Flagged sample records (read-only)
+              </h3>
+              <p style={{ margin: '0 0 12px', fontSize: 13.5, color: 'var(--ink-muted)' }}>
+                These database records are marked <code>isSample: true</code>. Nothing is deleted
+                automatically — review before removing.
+              </p>
+              {sampleFlaggedShops.length > 0 && (
+                <div style={{ marginBottom: 10, fontSize: 13.5 }}>
+                  <strong>Shops ({sampleFlaggedShops.length}):</strong>{' '}
+                  {sampleFlaggedShops.map((s) => `${s.name} (${s.id})`).join(', ')}
+                </div>
+              )}
+              {sampleFlaggedProducts.length > 0 && (
+                <div style={{ fontSize: 13.5 }}>
+                  <strong>Products ({sampleFlaggedProducts.length}):</strong>{' '}
+                  {sampleFlaggedProducts.map((p) => `${p.name} (${p.id})`).join(', ')}
                 </div>
               )}
             </div>
           )}
-      </div>
+        </div>
+      )}
 
-      <div className="option-group" style={{ marginBottom: 24 }}>
-        <button
-          type="button"
-          className={`opt-btn ${tab === 'products' ? 'selected' : ''}`}
-          onClick={() => setTab('products')}
-        >
-          Products ({products.length})
-        </button>
-        <button
-          type="button"
-          className={`opt-btn ${tab === 'shops' ? 'selected' : ''}`}
-          onClick={() => setTab('shops')}
-        >
-          Shops &amp; Sellers ({shops.length})
-        </button>
-        <button
-          type="button"
-          className={`opt-btn ${tab === 'import' ? 'selected' : ''}`}
-          onClick={() => setTab('import')}
-        >
-          Import CSV / JSON
-        </button>
-        <button
-          type="button"
-          className={`opt-btn ${tab === 'requests' ? 'selected' : ''}`}
-          onClick={() => setTab('requests')}
-        >
-          Requests ({requests.length})
-        </button>
-        <button
-          type="button"
-          className={`opt-btn ${tab === 'payments' ? 'selected' : ''}`}
-          onClick={() => setTab('payments')}
-        >
-          Payments ({payments.length})
-        </button>
-      </div>
+      {tab === 'applications' && (
+        <div className="panel">
+          <div className="field-head">
+            <h3 className="field-title">Pending shop applications</h3>
+            <span className="field-hint">{pendingShops.length} waiting</span>
+          </div>
+          {pendingShops.length === 0 ? (
+            <div className="empty-state" style={{ border: 'none', padding: '24px 12px' }}>
+              <h4 className="empty-state-title" style={{ fontSize: 20 }}>No pending applications</h4>
+              <p className="empty-state-desc">
+                New shop enrolments waiting for approval will appear here.
+              </p>
+            </div>
+          ) : (
+            <div className="record-list">
+              {pendingShops.map((s) => (
+                <div key={s.id} className="record-card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                    <strong>{s.name}</strong>
+                    <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--gold)' }}>
+                      Pending approval
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 13, color: 'var(--ink-muted)' }}>
+                    {s.sourceType === 'local_shop'
+                      ? `Local shop · ${s.area} · Delivers: ${s.delivers ? 'Yes' : 'No'}`
+                      : 'Online seller'}
+                    {s.ownerEmail ? ` · Owner: ${s.ownerEmail}` : ''}
+                  </div>
+                  {s.specialty && (
+                    <div style={{ fontSize: 13, color: 'var(--ink-muted)' }}>{s.specialty}</div>
+                  )}
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      style={{ minHeight: 36, padding: '6px 12px', fontSize: 13 }}
+                      disabled={saving}
+                      onClick={() => void handleToggleShopApproved(s)}
+                    >
+                      Approve
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline"
+                      style={{ minHeight: 36, padding: '6px 12px', fontSize: 13 }}
+                      onClick={() => {
+                        setEditingShopId(s.id);
+                        setShopDraft({
+                          sourceType: s.sourceType,
+                          name: s.name,
+                          area: s.area,
+                          city: s.city,
+                          delivers: s.delivers,
+                          websiteUrl: s.websiteUrl,
+                          specialty: s.specialty,
+                          categories: s.categories,
+                          ownerUid: s.ownerUid || '',
+                          ownerEmail: s.ownerEmail || '',
+                          approved: Boolean(s.approved),
+                          active: s.active,
+                          isSample: s.isSample,
+                        });
+                        setShopSubTab('form');
+                        setTab('shops');
+                      }}
+                    >
+                      Edit details
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-danger-soft"
+                      style={{ minHeight: 36, padding: '6px 12px', fontSize: 13 }}
+                      disabled={saving}
+                      onClick={() => void handleDeleteShop(s)}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {tab === 'products' && (
-        <div className="planner-grid">
-          <form className="panel" onSubmit={handleSaveProduct}>
+        <div>
+          <div className="subtabs" role="tablist" aria-label="Product actions">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={productSubTab === 'list'}
+              className={`subtab-btn ${productSubTab === 'list' ? 'active' : ''}`}
+              onClick={() => setProductSubTab('list')}
+            >
+              {products.length > 0 ? `All products (${products.length})` : 'All products'}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={productSubTab === 'form'}
+              className={`subtab-btn ${productSubTab === 'form' ? 'active' : ''}`}
+              onClick={() => setProductSubTab('form')}
+            >
+              {editingProductId ? 'Edit product' : 'Add product'}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={productSubTab === 'import'}
+              className={`subtab-btn ${productSubTab === 'import' ? 'active' : ''}`}
+              onClick={() => setProductSubTab('import')}
+            >
+              Import CSV / JSON
+            </button>
+          </div>
+          {productSubTab === 'form' && (
+          <form className="panel" style={{ maxWidth: 760 }} onSubmit={handleSaveProduct}>
             <div className="field-head">
               <h3 className="field-title">
                 {editingProductId ? 'Edit product' : 'Add new product'}
@@ -1046,7 +1181,9 @@ export function AdminScreen({
               </button>
             </div>
           </form>
+          )}
 
+          {productSubTab === 'list' && (
           <div className="panel">
             <div className="field-head">
               <h3 className="field-title">Published &amp; draft products</h3>
@@ -1143,6 +1280,7 @@ export function AdminScreen({
                               approved: Boolean(p.approved),
                               isSample: p.isSample,
                             });
+                            setProductSubTab('form');
                           }}
                         >
                           Edit
@@ -1181,12 +1319,137 @@ export function AdminScreen({
               </div>
             )}
           </div>
+          )}
+
+          {productSubTab === 'import' && (
+            <div className="panel">
+              <div className="field-head">
+                <h3 className="field-title">Bulk import products &amp; shops (CSV or JSON)</h3>
+                <button type="button" className="btn btn-outline" onClick={handleDownloadTemplate}>
+                  Download CSV Template
+                </button>
+              </div>
+
+              <p style={{ color: 'var(--ink-muted)', fontSize: 14, marginTop: 0 }}>
+                Each row must set <code>sourceType</code> to either <code>local_shop</code> (requires{' '}
+                <code>shopName</code>, <code>area</code>, <code>delivers</code> yes/no) or{' '}
+                <code>online</code> (requires <code>sellerName</code>, <code>productUrl</code> starting
+                with <code>https://</code>). Matching shops are created automatically.
+              </p>
+
+              <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
+                <input
+                  type="file"
+                  accept=".csv,.json,text/csv,application/json"
+                  onChange={(e) => void handleImportFile(e)}
+                />
+              </div>
+
+              <textarea
+                className="text-input"
+                rows={8}
+                style={{ fontFamily: 'monospace', fontSize: 12.5, width: '100%' }}
+                placeholder={CSV_IMPORT_TEMPLATE}
+                value={importText}
+                onChange={(e) => setImportText(e.target.value)}
+              />
+
+              <div style={{ display: 'flex', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
+                <button type="button" className="btn btn-outline" onClick={handlePreviewImport}>
+                  Validate &amp; Preview
+                </button>
+                {validImportCount > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={saving}
+                    onClick={() => void handleCommitImport()}
+                  >
+                    {saving ? 'Importing…' : `Import ${validImportCount} Valid Product(s)`}
+                  </button>
+                )}
+              </div>
+
+              {importError && (
+                <p style={{ color: 'var(--danger)', fontSize: 13.5, marginTop: 12 }}>{importError}</p>
+              )}
+
+              {parsedRows.length > 0 && (
+                <div style={{ marginTop: 18 }}>
+                  <div className="meta-line" style={{ marginBottom: 10 }}>
+                    <strong style={{ color: 'var(--emerald)' }}>{validImportCount} valid</strong>
+                    <span aria-hidden="true">·</span>
+                    <strong style={{ color: invalidImportCount > 0 ? 'var(--danger)' : 'var(--ink-muted)' }}>
+                      {invalidImportCount} invalid
+                    </strong>
+                  </div>
+                  <div style={{ overflowX: 'auto' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                      <thead>
+                        <tr style={{ borderBottom: '1px solid var(--border)', textAlign: 'left' }}>
+                          <th style={{ padding: '8px 6px' }}>Row</th>
+                          <th style={{ padding: '8px 6px' }}>Name</th>
+                          <th style={{ padding: '8px 6px' }}>Source</th>
+                          <th style={{ padding: '8px 6px' }}>Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {parsedRows.map((row) => (
+                          <tr key={row.rowNumber} style={{ borderBottom: '1px solid #f0e9e0' }}>
+                            <td style={{ padding: '8px 6px' }}>{row.rowNumber}</td>
+                            <td style={{ padding: '8px 6px' }}>{row.rawName}</td>
+                            <td style={{ padding: '8px 6px' }}>
+                              {row.payload
+                                ? row.payload.sourceType === 'local_shop'
+                                  ? `Local shop · ${row.payload.area} · Delivers: ${row.payload.delivers ? 'Yes' : 'No'}`
+                                  : `Online · ${row.payload.sellerName}`
+                                : '—'}
+                            </td>
+                            <td
+                              style={{
+                                padding: '8px 6px',
+                                color: row.valid ? 'var(--emerald)' : 'var(--danger)',
+                                fontWeight: 600,
+                              }}
+                            >
+                              {row.valid ? 'Ready' : row.error}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
       {tab === 'shops' && (
-        <div className="planner-grid">
-          <form className="panel" onSubmit={handleSaveShop}>
+        <div>
+          <div className="subtabs" role="tablist" aria-label="Shop views">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={shopSubTab === 'list'}
+              className={`subtab-btn ${shopSubTab === 'list' ? 'active' : ''}`}
+              onClick={() => setShopSubTab('list')}
+            >
+              {shops.length > 0 ? `All shops (${shops.length})` : 'All shops'}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={shopSubTab === 'form'}
+              className={`subtab-btn ${shopSubTab === 'form' ? 'active' : ''}`}
+              onClick={() => setShopSubTab('form')}
+            >
+              {editingShopId ? 'Edit shop' : 'Add shop'}
+            </button>
+          </div>
+          {shopSubTab === 'form' && (
+          <form className="panel" style={{ maxWidth: 760 }} onSubmit={handleSaveShop}>
             <div className="field-head">
               <h3 className="field-title">
                 {editingShopId ? 'Edit shop / seller' : 'Add local shop or online seller'}
@@ -1391,7 +1654,9 @@ export function AdminScreen({
               </button>
             </div>
           </form>
+          )}
 
+          {shopSubTab === 'list' && (
           <div className="panel">
             <div className="field-head">
               <h3 className="field-title">Saved shops &amp; sellers</h3>
@@ -1475,6 +1740,7 @@ export function AdminScreen({
                             active: s.active,
                             isSample: s.isSample,
                           });
+                          setShopSubTab('form');
                         }}
                       >
                         Edit
@@ -1503,6 +1769,7 @@ export function AdminScreen({
               </div>
             )}
           </div>
+          )}
         </div>
       )}
 
@@ -1731,121 +1998,6 @@ export function AdminScreen({
         </div>
       )}
 
-      {tab === 'import' && (
-        <div className="panel">
-          <div className="field-head">
-            <h3 className="field-title">Bulk import products &amp; shops (CSV or JSON)</h3>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <button type="button" className="btn btn-outline" onClick={handleDownloadTemplate}>
-                Download CSV Template
-              </button>
-              <button
-                type="button"
-                className="btn btn-soft"
-                disabled={saving}
-                onClick={() => void handleSeedStarter()}
-              >
-                Seed 10 Sample Records
-              </button>
-            </div>
-          </div>
-
-          <p style={{ color: 'var(--ink-muted)', fontSize: 14, marginTop: 0 }}>
-            Each row must set <code>sourceType</code> to either <code>local_shop</code> (requires{' '}
-            <code>shopName</code>, <code>area</code>, <code>delivers</code> yes/no) or{' '}
-            <code>online</code> (requires <code>sellerName</code>, <code>productUrl</code> starting
-            with <code>https://</code>). Matching shops are created automatically.
-          </p>
-
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
-            <input
-              type="file"
-              accept=".csv,.json,text/csv,application/json"
-              onChange={(e) => void handleImportFile(e)}
-            />
-          </div>
-
-          <textarea
-            className="text-input"
-            rows={8}
-            style={{ fontFamily: 'monospace', fontSize: 12.5, width: '100%' }}
-            placeholder={CSV_IMPORT_TEMPLATE}
-            value={importText}
-            onChange={(e) => setImportText(e.target.value)}
-          />
-
-          <div style={{ display: 'flex', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
-            <button type="button" className="btn btn-outline" onClick={handlePreviewImport}>
-              Validate &amp; Preview
-            </button>
-            {validImportCount > 0 && (
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={saving}
-                onClick={() => void handleCommitImport()}
-              >
-                {saving
-                  ? 'Importing…'
-                  : `Import ${validImportCount} Valid Product(s)`}
-              </button>
-            )}
-          </div>
-
-          {importError && (
-            <p style={{ color: 'var(--danger)', fontSize: 13.5, marginTop: 12 }}>{importError}</p>
-          )}
-
-          {parsedRows.length > 0 && (
-            <div style={{ marginTop: 18 }}>
-              <div className="meta-line" style={{ marginBottom: 10 }}>
-                <strong style={{ color: 'var(--emerald)' }}>{validImportCount} valid</strong>
-                <span aria-hidden="true">·</span>
-                <strong style={{ color: invalidImportCount > 0 ? 'var(--danger)' : 'var(--ink-muted)' }}>
-                  {invalidImportCount} invalid
-                </strong>
-              </div>
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-                  <thead>
-                    <tr style={{ borderBottom: '1px solid var(--border)', textAlign: 'left' }}>
-                      <th style={{ padding: '8px 6px' }}>Row</th>
-                      <th style={{ padding: '8px 6px' }}>Name</th>
-                      <th style={{ padding: '8px 6px' }}>Source</th>
-                      <th style={{ padding: '8px 6px' }}>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {parsedRows.map((row) => (
-                      <tr key={row.rowNumber} style={{ borderBottom: '1px solid #f0e9e0' }}>
-                        <td style={{ padding: '8px 6px' }}>{row.rowNumber}</td>
-                        <td style={{ padding: '8px 6px' }}>{row.rawName}</td>
-                        <td style={{ padding: '8px 6px' }}>
-                          {row.payload
-                            ? row.payload.sourceType === 'local_shop'
-                              ? `Local shop · ${row.payload.area} · Delivers: ${row.payload.delivers ? 'Yes' : 'No'}`
-                              : `Online · ${row.payload.sellerName}`
-                            : '—'}
-                        </td>
-                        <td
-                          style={{
-                            padding: '8px 6px',
-                            color: row.valid ? 'var(--emerald)' : 'var(--danger)',
-                            fontWeight: 600,
-                          }}
-                        >
-                          {row.valid ? 'Ready' : row.error}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
       {tab === 'payments' && (
         <div style={{ display: 'grid', gap: 20 }}>
           <div className="panel">
@@ -1982,9 +2134,31 @@ export function AdminScreen({
             )}
           </div>
 
-          <div className="planner-grid">
+          <div>
+            <div className="subtabs" role="tablist" aria-label="Payment actions">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={paymentSubTab === 'list'}
+                className={`subtab-btn ${paymentSubTab === 'list' ? 'active' : ''}`}
+                onClick={() => setPaymentSubTab('list')}
+              >
+                {payments.length > 0 ? `All payments (${payments.length})` : 'All payments'}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={paymentSubTab === 'form'}
+                className={`subtab-btn ${paymentSubTab === 'form' ? 'active' : ''}`}
+                onClick={() => setPaymentSubTab('form')}
+              >
+                {editingPaymentId ? 'Edit payment' : 'Record payment'}
+              </button>
+            </div>
+          {paymentSubTab === 'form' && (
           <form
             className="panel"
+            style={{ maxWidth: 680, display: 'grid', gap: 12 }}
             onSubmit={(e) => {
               e.preventDefault();
               void (async () => {
@@ -2000,6 +2174,7 @@ export function AdminScreen({
                   onNotify(editingPaymentId ? 'Payment updated' : 'Payment recorded');
                   setEditingPaymentId(null);
                   setPaymentDraft(emptyPaymentDraft());
+                  setPaymentSubTab('list');
                   await loadAdminData();
                 } catch (err) {
                   setErrorMsg(
@@ -2010,7 +2185,6 @@ export function AdminScreen({
                 }
               })();
             }}
-            style={{ display: 'grid', gap: 12 }}
           >
             <div className="field-head">
               <h3 className="field-title">
@@ -2139,7 +2313,9 @@ export function AdminScreen({
               {saving ? 'Saving…' : editingPaymentId ? 'Save Payment' : 'Record Payment'}
             </button>
           </form>
+          )}
 
+          {paymentSubTab === 'list' && (
           <div className="panel">
             <div className="field-head">
               <h3 className="field-title">All payment records</h3>
@@ -2189,6 +2365,7 @@ export function AdminScreen({
                             reference: pay.reference,
                             notes: pay.notes,
                           });
+                          setPaymentSubTab('form');
                         }}
                       >
                         Edit
@@ -2225,6 +2402,7 @@ export function AdminScreen({
               </div>
             )}
           </div>
+          )}
         </div>
         </div>
       )}

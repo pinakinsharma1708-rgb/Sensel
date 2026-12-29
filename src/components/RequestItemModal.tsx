@@ -190,11 +190,6 @@ export function RequestItemModal({
               {formatINR(product.price)}
             </strong>
           </div>
-          {product.isSample && (
-            <div style={{ fontSize: 12, color: '#5c4313', marginTop: 4 }}>
-              Sample preview item — requests are still saved privately to test the workflow.
-            </div>
-          )}
         </div>
 
         <div className="notice-line" style={{ marginBottom: 16, fontSize: 13.5 }}>

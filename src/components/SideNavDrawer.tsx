@@ -4,16 +4,18 @@ import {
   ClipboardList,
   Compass,
   CreditCard,
-  FileSpreadsheet,
+  Home,
   Inbox,
+  LayoutDashboard,
   LayoutGrid,
   LogIn,
   LogOut,
   Package,
   ShieldCheck,
+  ShoppingBag,
   Sparkles,
   Store,
-  ShoppingBag,
+  UserCheck,
   X,
 } from 'lucide-react';
 import React, { useEffect } from 'react';
@@ -31,8 +33,6 @@ interface SideNavDrawerProps {
   isServerVerifiedAdmin: boolean;
   onClose: () => void;
   onNavigate: (view: ViewKey) => void;
-  onOpenSaved: () => void;
-  onOpenMyRequests: () => void;
   onSignIn: () => void;
   onSignOut: () => void;
   onOpenShopkeeperSection: (tab: ShopkeeperTab) => void;
@@ -51,8 +51,6 @@ export function SideNavDrawer({
   isServerVerifiedAdmin,
   onClose,
   onNavigate,
-  onOpenSaved,
-  onOpenMyRequests,
   onSignIn,
   onSignOut,
   onOpenShopkeeperSection,
@@ -93,7 +91,7 @@ export function SideNavDrawer({
             type="button"
             className="brand-wordmark"
             style={{ fontSize: 22 }}
-            onClick={() => navAndClose('plan')}
+            onClick={() => navAndClose('home')}
           >
             SENSEL
           </button>
@@ -110,12 +108,23 @@ export function SideNavDrawer({
         <nav className="drawer-nav" aria-label="Main menu">
           <button
             type="button"
+            className={`drawer-item ${activeView === 'home' ? 'active' : ''}`}
+            onClick={() => navAndClose('home')}
+          >
+            <span className="drawer-item-left">
+              <Home size={18} />
+              <span>Home</span>
+            </span>
+          </button>
+
+          <button
+            type="button"
             className={`drawer-item ${activeView === 'plan' ? 'active' : ''}`}
             onClick={() => navAndClose('plan')}
           >
             <span className="drawer-item-left">
               <Compass size={18} />
-              <span>Plan Looks</span>
+              <span>Find my look</span>
             </span>
           </button>
 
@@ -126,7 +135,7 @@ export function SideNavDrawer({
           >
             <span className="drawer-item-left">
               <Sparkles size={18} />
-              <span>Your Looks</span>
+              <span>Results</span>
             </span>
           </button>
 
@@ -137,7 +146,7 @@ export function SideNavDrawer({
           >
             <span className="drawer-item-left">
               <LayoutGrid size={18} />
-              <span>Browse Catalog</span>
+              <span>Catalog</span>
             </span>
           </button>
 
@@ -154,26 +163,20 @@ export function SideNavDrawer({
 
           <button
             type="button"
-            className="drawer-item"
-            onClick={() => {
-              onClose();
-              onOpenSaved();
-            }}
+            className={`drawer-item ${activeView === 'saved' ? 'active' : ''}`}
+            onClick={() => navAndClose('saved')}
           >
             <span className="drawer-item-left">
               <Bookmark size={18} />
               <span>Saved</span>
             </span>
-            <span className="drawer-count">{savedCount}</span>
+            {savedCount > 0 && <span className="drawer-count">{savedCount}</span>}
           </button>
 
           <button
             type="button"
-            className="drawer-item"
-            onClick={() => {
-              onClose();
-              onOpenMyRequests();
-            }}
+            className={`drawer-item ${activeView === 'requests' ? 'active' : ''}`}
+            onClick={() => navAndClose('requests')}
           >
             <span className="drawer-item-left">
               <ClipboardList size={18} />
@@ -231,15 +234,15 @@ export function SideNavDrawer({
             <nav className="drawer-nav" aria-label="Shopkeeper sections">
               <button
                 type="button"
-                className={`drawer-item ${activeView === 'shopkeeper' && shopkeeperTab === 'shop' ? 'active' : ''}`}
+                className={`drawer-item ${activeView === 'shopkeeper' && shopkeeperTab === 'overview' ? 'active' : ''}`}
                 onClick={() => {
                   onClose();
-                  onOpenShopkeeperSection('shop');
+                  onOpenShopkeeperSection('overview');
                 }}
               >
                 <span className="drawer-item-left">
-                  <Store size={18} />
-                  <span>My Shop</span>
+                  <LayoutDashboard size={18} />
+                  <span>Overview</span>
                 </span>
               </button>
               <button
@@ -281,6 +284,19 @@ export function SideNavDrawer({
                   <span>Billing</span>
                 </span>
               </button>
+              <button
+                type="button"
+                className={`drawer-item ${activeView === 'shopkeeper' && shopkeeperTab === 'shop' ? 'active' : ''}`}
+                onClick={() => {
+                  onClose();
+                  onOpenShopkeeperSection('shop');
+                }}
+              >
+                <span className="drawer-item-left">
+                  <Store size={18} />
+                  <span>Shop details</span>
+                </span>
+              </button>
             </nav>
           </>
         )}
@@ -289,6 +305,45 @@ export function SideNavDrawer({
           <>
             <div className="drawer-section-label">Admin</div>
             <nav className="drawer-nav" aria-label="Admin sections">
+              <button
+                type="button"
+                className={`drawer-item ${activeView === 'admin' && adminTab === 'overview' ? 'active' : ''}`}
+                onClick={() => {
+                  onClose();
+                  onOpenAdminSection('overview');
+                }}
+              >
+                <span className="drawer-item-left">
+                  <LayoutDashboard size={18} />
+                  <span>Overview</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                className={`drawer-item ${activeView === 'admin' && adminTab === 'applications' ? 'active' : ''}`}
+                onClick={() => {
+                  onClose();
+                  onOpenAdminSection('applications');
+                }}
+              >
+                <span className="drawer-item-left">
+                  <UserCheck size={18} />
+                  <span>Applications</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                className={`drawer-item ${activeView === 'admin' && adminTab === 'shops' ? 'active' : ''}`}
+                onClick={() => {
+                  onClose();
+                  onOpenAdminSection('shops');
+                }}
+              >
+                <span className="drawer-item-left">
+                  <Store size={18} />
+                  <span>Shops</span>
+                </span>
+              </button>
               <button
                 type="button"
                 className={`drawer-item ${activeView === 'admin' && adminTab === 'products' ? 'active' : ''}`}
@@ -304,32 +359,6 @@ export function SideNavDrawer({
               </button>
               <button
                 type="button"
-                className={`drawer-item ${activeView === 'admin' && adminTab === 'shops' ? 'active' : ''}`}
-                onClick={() => {
-                  onClose();
-                  onOpenAdminSection('shops');
-                }}
-              >
-                <span className="drawer-item-left">
-                  <Store size={18} />
-                  <span>Shops &amp; Approvals</span>
-                </span>
-              </button>
-              <button
-                type="button"
-                className={`drawer-item ${activeView === 'admin' && adminTab === 'import' ? 'active' : ''}`}
-                onClick={() => {
-                  onClose();
-                  onOpenAdminSection('import');
-                }}
-              >
-                <span className="drawer-item-left">
-                  <FileSpreadsheet size={18} />
-                  <span>Import CSV / JSON</span>
-                </span>
-              </button>
-              <button
-                type="button"
                 className={`drawer-item ${activeView === 'admin' && adminTab === 'requests' ? 'active' : ''}`}
                 onClick={() => {
                   onClose();
@@ -338,7 +367,7 @@ export function SideNavDrawer({
               >
                 <span className="drawer-item-left">
                   <Inbox size={18} />
-                  <span>All Requests</span>
+                  <span>Requests</span>
                 </span>
               </button>
               <button

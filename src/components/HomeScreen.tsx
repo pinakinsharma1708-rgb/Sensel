@@ -37,7 +37,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <h1 className="hero-title">Build a coordinated look within your budget.</h1>
           <p className="hero-desc">
             Choose your occasion, colours, and spending limit to pair outfits, jewellery,
-            footwear, and bags from approved local shops and online sellers.
+            footwear, and bags from curated affiliate links and approved shops.
           </p>
           {hasRealInventory && countParts.length > 0 && (
             <div style={{ fontSize: 13.5, color: 'var(--ink-muted)' }}>
@@ -83,24 +83,27 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             Catalog
           </h2>
           <p style={{ margin: 0, color: 'var(--ink-muted)', fontSize: 14.5, flex: 1 }}>
-            Browse individual outfits, jewellery, footwear, and bags published by approved sellers.
+            Browse individual outfits, jewellery, footwear, and bags curated for Indian wedding and
+            festive occasions.
           </p>
           <button type="button" className="btn btn-outline" onClick={onOpenCatalog}>
             Open catalog
           </button>
         </div>
 
-        <div className="home-path-card">
-          <h2 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontSize: 24, fontWeight: 600 }}>
-            Shops
-          </h2>
-          <p style={{ margin: 0, color: 'var(--ink-muted)', fontSize: 14.5, flex: 1 }}>
-            Explore local {CITY_NAME} boutiques and online sellers listed on SENSEL.
-          </p>
-          <button type="button" className="btn btn-outline" onClick={onOpenShops}>
-            View shops
-          </button>
-        </div>
+        {shopCount > 0 && (
+          <div className="home-path-card">
+            <h2 style={{ margin: 0, fontFamily: 'var(--font-serif)', fontSize: 24, fontWeight: 600 }}>
+              Shops
+            </h2>
+            <p style={{ margin: 0, color: 'var(--ink-muted)', fontSize: 14.5, flex: 1 }}>
+              Explore local {CITY_NAME} boutiques and online sellers listed on SENSEL.
+            </p>
+            <button type="button" className="btn btn-outline" onClick={onOpenShops}>
+              View shops
+            </button>
+          </div>
+        )}
       </section>
 
       <section className="enrol-banner" aria-label="Sell on SENSEL">

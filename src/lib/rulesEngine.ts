@@ -12,6 +12,20 @@ import type {
   ProductRecord,
   ShopperRequest,
 } from '../types';
+import { getAffiliateBudgetBandCap, getSafeHttpsUrl } from './validation';
+
+export function isAffiliateListingItem(item: Partial<ProductRecord>): boolean {
+  return Boolean(item.isAffiliateListing);
+}
+
+// Internal estimate used ONLY by fixed rules to choose items within budget.
+// Never displayed as a product price to shoppers.
+export function getItemBudgetEstimate(item: ProductRecord): number {
+  if (item.isAffiliateListing) {
+    return getAffiliateBudgetBandCap(item.budgetBand);
+  }
+  return item.price;
+}
 
 export function formatINR(amount: number | null | undefined): string {
   return '₹' + Number(amount || 0).toLocaleString('en-IN');
@@ -32,8 +46,10 @@ export function getEffectiveBudget(
 }
 
 export function getItemVisualSrc(
-  item: Pick<ProductRecord, 'color' | 'category' | 'subtype'>,
+  item: Pick<ProductRecord, 'color' | 'category' | 'subtype' | 'imageUrl'>,
 ): string {
+  const safeOwnImg = getSafeHttpsUrl(item.imageUrl);
+  if (safeOwnImg) return safeOwnImg;
   const hex = getColorHex(item.color);
   const isLight = [
     'Ivory & Gold',
@@ -123,7 +139,7 @@ function scoreCombination(
     }
     if (signals.boostedIds.has(it.id)) score += 28;
   }
-  const sum = items.reduce((s, it) => s + it.price, 0);
+  const sum = items.reduce((s, it) => s + getItemBudgetEstimate(it), 0);
   score += Math.round((sum / Math.max(budget, 1)) * 12);
   return score;
 }
@@ -247,7 +263,10 @@ export function curateLooksWithRules(
   const availByCat: Partial<Record<CategoryKey, ProductRecord[]>> = {};
   for (const cat of neededCategories) {
     const allInScope = scopedCatalog.filter(
-      (p) => p.category === cat.key && p.available && p.price > 0,
+      (p) =>
+        p.category === cat.key &&
+        p.available &&
+        (p.isAffiliateListing ? getAffiliateBudgetBandCap(p.budgetBand) > 0 : p.price > 0),
     );
     if (allInScope.length === 0) {
       return baseEmpty(
@@ -341,26 +360,37 @@ export function curateLooksWithRules(
     }
   }
 
-  // Funnel 6: Minimum total check against budget ceiling
+  // Funnel 6: Minimum total check against budget ceiling (using internal budget band for affiliate items)
   const cheapestItems = neededCategories.map((cat) => {
-    const sorted = [...(colorByCat[cat.key] || [])].sort((a, b) => a.price - b.price);
+    const sorted = [...(colorByCat[cat.key] || [])].sort(
+      (a, b) => getItemBudgetEstimate(a) - getItemBudgetEstimate(b),
+    );
     return { label: cat.label, item: sorted[0] };
   });
-  const minPossibleTotal = cheapestItems.reduce((sum, x) => sum + x.item.price, 0);
+  const minPossibleTotal = cheapestItems.reduce(
+    (sum, x) => sum + getItemBudgetEstimate(x.item),
+    0,
+  );
 
   if (minPossibleTotal > effectiveBudget) {
     const breakdown = cheapestItems
-      .map((x) => `${x.label}: ${x.item.name} (${formatINR(x.item.price)})`)
+      .map((x) =>
+        x.item.isAffiliateListing
+          ? `${x.label}: ${x.item.name} (affiliate item — budget band)`
+          : `${x.label}: ${x.item.name} (${formatINR(x.item.price)})`,
+      )
       .join(' + ');
     return baseEmpty(
-      `No complete look fits within your ${formatINR(effectiveBudget)} budget ceiling. The lowest-priced matching combination totals ${formatINR(minPossibleTotal)} (${breakdown}), which is ${formatINR(minPossibleTotal - effectiveBudget)} over budget.`,
+      `No complete look fits within your ${formatINR(effectiveBudget)} budget ceiling based on shop prices and affiliate budget bands (${breakdown}).`,
     );
   }
 
   // Funnel 7: Enumerate valid coordinated combinations <= effectiveBudget
   const sortedPools: Partial<Record<CategoryKey, ProductRecord[]>> = {};
   for (const cat of neededCategories) {
-    sortedPools[cat.key] = [...(colorByCat[cat.key] || [])].sort((a, b) => a.price - b.price);
+    sortedPools[cat.key] = [...(colorByCat[cat.key] || [])].sort(
+      (a, b) => getItemBudgetEstimate(a) - getItemBudgetEstimate(b),
+    );
   }
 
   const validCombos: Combo[] = [];
@@ -372,7 +402,8 @@ export function curateLooksWithRules(
   const leadCatKey = neededCategories[0].key;
   const leadCandidates = sortedPools[leadCatKey] || [];
   for (const leadCandidate of leadCandidates) {
-    if (leadCandidate.price > effectiveBudget) break;
+    const leadEstimate = getItemBudgetEstimate(leadCandidate);
+    if (leadEstimate > effectiveBudget) break;
     let leadCombos: Combo[] = [];
     const chosenMap: Partial<Record<CategoryKey, ProductRecord>> = {
       [leadCatKey]: leadCandidate,
@@ -403,7 +434,8 @@ export function curateLooksWithRules(
       const catKey = neededCategories[catIdx].key;
       const outfitColor = chosenMap.outfit ? chosenMap.outfit.color : null;
       for (const candidate of sortedPools[catKey] || []) {
-        if (runningSum + candidate.price > effectiveBudget) break;
+        const candEstimate = getItemBudgetEstimate(candidate);
+        if (runningSum + candEstimate > effectiveBudget) break;
         if (
           catKey !== 'outfit' &&
           !accessoryCoordinatesWith(candidate, outfitColor, activeUseColors, avoidSet)
@@ -411,12 +443,12 @@ export function curateLooksWithRules(
           continue;
         }
         chosenMap[catKey] = candidate;
-        searchFrom(catIdx + 1, runningSum + candidate.price);
+        searchFrom(catIdx + 1, runningSum + candEstimate);
         delete chosenMap[catKey];
       }
     };
 
-    searchFrom(1, leadCandidate.price);
+    searchFrom(1, leadEstimate);
     if (leadCombos.length > MAX_PER_LEAD) {
       leadCombos.sort((a, b) => {
         if (b.score !== a.score) return b.score - a.score;
@@ -451,11 +483,17 @@ export function curateLooksWithRules(
   ];
 
   const looks: CuratedLook[] = selectedCombos.map((combo, idx) => {
-    const sellerKeys = new Set(
-      Object.values(combo.items)
-        .filter((it): it is ProductRecord => Boolean(it))
-        .map((it) => it.shopId || `${it.sourceType}:${it.sellerName || it.shopName}`),
+    const comboItems = Object.values(combo.items).filter(
+      (it): it is ProductRecord => Boolean(it),
     );
+    const sellerKeys = new Set(
+      comboItems.map(
+        (it) => it.shopId || `${it.sourceType}:${it.sellerName || it.shopName}`,
+      ),
+    );
+    const hasAffiliateItems = comboItems.some((it) => Boolean(it.isAffiliateListing));
+    const pricedItems = comboItems.filter((it) => !it.isAffiliateListing);
+    const confirmedSubtotal = pricedItems.reduce((s, it) => s + it.price, 0);
     return {
       id: `LOOK-${idx + 1}-${combo.signature}`,
       lookNumber: idx + 1,
@@ -465,7 +503,9 @@ export function curateLooksWithRules(
       ownedCategories: ownedCategories.map((c) => c.label),
       skippedCategories: skippedCategories.map((c) => c.label),
       items: combo.items,
-      totalPrice: combo.totalPrice,
+      totalPrice: confirmedSubtotal,
+      hasAffiliateItems,
+      pricedItemCount: pricedItems.length,
       sellerCount: sellerKeys.size,
       saved: savedLooks.some((l) => l.signature === combo.signature),
       signature: combo.signature,

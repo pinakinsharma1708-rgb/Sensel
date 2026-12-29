@@ -14,6 +14,10 @@ import { SavedScreen } from './components/SavedScreen';
 import { SellOnSenselScreen } from './components/SellOnSenselScreen';
 import { SellersScreen } from './components/SellersScreen';
 import { ShopkeeperScreen } from './components/ShopkeeperScreen';
+import {
+  ShopperChatbot,
+  mergeChatPatchIntoRequest,
+} from './components/ShopperChatbot';
 import { RefineModal } from './components/ShopperModals';
 import { SideNavDrawer } from './components/SideNavDrawer';
 import { WhereToBuyScreen } from './components/WhereToBuyScreen';
@@ -25,10 +29,13 @@ import {
 } from './data/marketplaceData';
 import { fetchPublicEligibleShops } from './lib/billing';
 import {
+  affiliateProductToCatalogItem,
   auth,
   fetchMyShops,
+  fetchPublicAffiliateProducts,
   fetchPublicCatalog,
   fetchUserRoleFromServer,
+  recordAffiliateClick,
   recordAnalyticsEvent,
   signInWithGoogle,
   signOutUser,
@@ -151,6 +158,7 @@ function MarketplaceApp() {
   const initialAuthHandledRef = useRef(false);
 
   const [liveProducts, setLiveProducts] = useState<ProductRecord[]>([]);
+  const [liveAffiliateProducts, setLiveAffiliateProducts] = useState<ProductRecord[]>([]);
   const [liveShops, setLiveShops] = useState<SellerRecord[]>([]);
   const [catalogLoaded, setCatalogLoaded] = useState(false);
 
@@ -168,9 +176,10 @@ function MarketplaceApp() {
 
   const refreshPublicCatalog = useCallback(async () => {
     try {
-      const [data, billingStatuses] = await Promise.all([
-        fetchPublicCatalog(),
-        fetchPublicEligibleShops(),
+      const [data, billingStatuses, affiliateRows] = await Promise.all([
+        fetchPublicCatalog().catch(() => ({ products: [] as ProductRecord[], shops: [] as SellerRecord[] })),
+        fetchPublicEligibleShops().catch(() => ({} as Record<string, boolean>)),
+        fetchPublicAffiliateProducts().catch(() => []),
       ]);
       // Hide enrolled shopkeeper shops unless server-verified billing is live
       // (active, active 7-day trial, or cancelled during trial before trial ends).
@@ -189,10 +198,11 @@ function MarketplaceApp() {
         return p.shopId ? liveShopIds.has(p.shopId) : billingStatuses[p.shopId] === true;
       });
       setLiveProducts(visibleProducts);
+      setLiveAffiliateProducts(affiliateRows.map(affiliateProductToCatalogItem));
       setLiveShops(visibleShops);
     } catch {
-      // Keep fallback sample preview cleanly if database read fails or rules not yet live
       setLiveProducts([]);
+      setLiveAffiliateProducts([]);
       setLiveShops([]);
     } finally {
       setCatalogLoaded(true);
@@ -296,9 +306,16 @@ function MarketplaceApp() {
     toastTimerRef.current = window.setTimeout(() => setToastVisible(false), 2600);
   }, []);
 
-  // Real Firestore catalog only — never show sample or placeholder records
-  const activeProducts = liveProducts;
+  // Real Firestore catalog only (approved shop products + visible affiliate products)
+  const activeProducts = useMemo(
+    () => [...liveProducts, ...liveAffiliateProducts],
+    [liveProducts, liveAffiliateProducts],
+  );
   const activeSellers = liveShops;
+  const hasLocalShopProducts = useMemo(
+    () => liveProducts.some((p) => p.sourceType === 'local_shop'),
+    [liveProducts],
+  );
 
   // Resolve any shareable ?buy=... link strictly against available active catalog items
   useEffect(() => {
@@ -436,11 +453,14 @@ function MarketplaceApp() {
   };
 
   const handleLinkClick = useCallback((product: ProductRecord) => {
+    if (product.isAffiliateListing) {
+      void recordAffiliateClick(product);
+    }
     void recordAnalyticsEvent({
       eventType: 'link_click',
       category: product.category,
       sourceType: product.sourceType,
-      isAffiliate: Boolean(product.isAffiliate),
+      isAffiliate: Boolean(product.isAffiliate || product.isAffiliateListing),
       area: product.sourceType === 'online' ? 'Online' : product.area,
       productId: product.id,
     });
@@ -514,7 +534,10 @@ function MarketplaceApp() {
     const changes: string[] = [];
 
     if (reasons.includes('price') && curationResult.looks.length > 0) {
-      const minShown = Math.min(...curationResult.looks.map((l) => l.totalPrice));
+      const confirmedTotals = curationResult.looks
+        .filter((l) => !l.hasAffiliateItems)
+        .map((l) => l.totalPrice);
+      const minShown = confirmedTotals.length > 0 ? Math.min(...confirmedTotals) : request.budget;
       const eightyPct = Math.floor(request.budget * 0.8);
       nextCeiling = Math.max(5000, Math.min(eightyPct, minShown - 1));
       changes.push(`price capped at ${formatINR(nextCeiling)}`);
@@ -639,13 +662,15 @@ function MarketplaceApp() {
             >
               Catalog
             </button>
-            <button
-              type="button"
-              className={`nav-link ${activeView === 'sellers' ? 'active' : ''}`}
-              onClick={() => goToView('sellers')}
-            >
-              Shops
-            </button>
+            {activeSellers.length > 0 && (
+              <button
+                type="button"
+                className={`nav-link ${activeView === 'sellers' ? 'active' : ''}`}
+                onClick={() => goToView('sellers')}
+              >
+                Shops
+              </button>
+            )}
           </nav>
 
           <div className="header-actions">
@@ -718,6 +743,7 @@ function MarketplaceApp() {
             availableAreas={availableAreas}
             customStyleOptions={customStyleOptions}
             matchingCount={curationResult.looks.length}
+            hasLocalShopProducts={hasLocalShopProducts}
             onSelectOccasion={(occasion) =>
               setRequest((prev) => ({ ...prev, occasion }))
             }
@@ -947,6 +973,9 @@ function MarketplaceApp() {
         <span>
           SENSEL · {CITY_NAME} Wedding &amp; Festive Look Marketplace · Browse without signing in.
         </span>
+        <div style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginTop: 4 }}>
+          As an Amazon Associate I earn from qualifying purchases.
+        </div>
         <div
           style={{
             display: 'flex',
@@ -995,6 +1024,7 @@ function MarketplaceApp() {
         user={currentUser}
         authReady={authReady}
         hasApprovedShop={hasApprovedShop}
+        hasLiveShops={activeSellers.length > 0}
         isServerVerifiedAdmin={Boolean(roleChecked && serverRole === 'admin')}
         onClose={() => setDrawerOpen(false)}
         onNavigate={goToView}
@@ -1044,6 +1074,18 @@ function MarketplaceApp() {
         }}
         onNotify={showToast}
       />
+
+      {activeView !== 'admin' && activeView !== 'shopkeeper' && (
+        <ShopperChatbot
+          onApplyFormPatch={(patch, openPlanner) => {
+            setRequest((prev) => mergeChatPatchIntoRequest(prev, patch));
+            setSignals(createEmptySignals());
+            showToast('Updated Find my look preferences');
+            if (openPlanner) goToView('plan');
+          }}
+          onOpenPlanner={() => goToView('plan')}
+        />
+      )}
 
       <div className={`toast ${toastVisible ? 'show' : ''}`}>{toastMsg}</div>
     </div>

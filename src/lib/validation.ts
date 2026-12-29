@@ -659,3 +659,267 @@ export function validatePaymentDraft(
     },
   };
 }
+
+// ==================== AFFILIATE PRODUCTS & EARNINGS ====================
+export const HTTPS_URL_PATTERN = /^https:\/\/[^\s]+$/;
+export const DATE_YYYY_MM_DD_PATTERN = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+export const MONTH_YYYY_MM_PATTERN = /^[0-9]{4}-[0-9]{2}$/;
+
+export const AFFILIATE_BUDGET_BANDS: {
+  key: import('../types').AffiliateBudgetBand;
+  label: string;
+  internalCap: number;
+}[] = [
+  { key: 'under_5k', label: 'Under ₹5,000', internalCap: 5000 },
+  { key: '5k_15k', label: '₹5,000 – ₹15,000', internalCap: 15000 },
+  { key: '15k_35k', label: '₹15,000 – ₹35,000', internalCap: 35000 },
+  { key: '35k_75k', label: '₹35,000 – ₹75,000', internalCap: 75000 },
+  { key: '75k_plus', label: '₹75,000+', internalCap: 125000 },
+];
+
+export const ALLOWED_AFFILIATE_BUDGET_BANDS = AFFILIATE_BUDGET_BANDS.map((b) => b.key);
+
+export function getAffiliateBudgetBandLabel(
+  band?: import('../types').AffiliateBudgetBand,
+): string {
+  return AFFILIATE_BUDGET_BANDS.find((b) => b.key === band)?.label || 'Not set';
+}
+
+export function getAffiliateBudgetBandCap(
+  band?: import('../types').AffiliateBudgetBand,
+): number {
+  return AFFILIATE_BUDGET_BANDS.find((b) => b.key === band)?.internalCap || 0;
+}
+
+export function getSafeHttpsUrl(raw?: string | null): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > MAX_URL_LEN || !HTTPS_URL_PATTERN.test(trimmed)) {
+    return null;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+export function getTodayDateString(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function getCurrentMonthString(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  return `${y}-${m}`;
+}
+
+export interface AffiliateProductDraftInput {
+  id?: string;
+  title: string;
+  category: CategoryKey;
+  subtype: string;
+  color: string;
+  styles: string[];
+  occasions: string[];
+  seller: string;
+  affiliateUrl: string;
+  budgetBand: import('../types').AffiliateBudgetBand;
+  imageUrl: string;
+  lastCheckedDate: string;
+  hidden: boolean;
+}
+
+export interface ValidatedAffiliateProductPayload {
+  title: string;
+  category: CategoryKey;
+  subtype: string;
+  color: string;
+  styles: string[];
+  occasions: string[];
+  seller: string;
+  affiliateUrl: string;
+  budgetBand: import('../types').AffiliateBudgetBand;
+  imageUrl: string;
+  lastCheckedDate: string;
+  hidden: boolean;
+}
+
+export function validateAffiliateProductDraft(
+  draft: AffiliateProductDraftInput,
+): { ok: true; data: ValidatedAffiliateProductPayload } | { ok: false; error: string } {
+  const title = draft.title.trim();
+  if (!title || title.length > MAX_NAME_LEN) {
+    return { ok: false, error: `Title is required (1–${MAX_NAME_LEN} chars, in your own words).` };
+  }
+  if (!ALLOWED_CATEGORIES.includes(draft.category)) {
+    return { ok: false, error: 'Category must be outfit, jewellery, footwear, or bag.' };
+  }
+  const color = draft.color.trim();
+  if (!color || color.length > MAX_COLOR_LEN) {
+    return { ok: false, error: `Colour is required (1–${MAX_COLOR_LEN} chars).` };
+  }
+  const seller = draft.seller.trim();
+  if (!seller || seller.length > MAX_SHOP_NAME_LEN) {
+    return { ok: false, error: `Seller name is required (1–${MAX_SHOP_NAME_LEN} chars).` };
+  }
+  const affiliateUrl = draft.affiliateUrl.trim();
+  if (!getSafeHttpsUrl(affiliateUrl)) {
+    return { ok: false, error: 'Affiliate link must be a valid https:// URL with no spaces.' };
+  }
+  if (!ALLOWED_AFFILIATE_BUDGET_BANDS.includes(draft.budgetBand)) {
+    return { ok: false, error: 'Select a valid internal budget band.' };
+  }
+  const rawImage = draft.imageUrl.trim();
+  if (rawImage && !getSafeHttpsUrl(rawImage)) {
+    return {
+      ok: false,
+      error: 'Optional image URL must start with https:// (use only your own hosted image).',
+    };
+  }
+  const lastCheckedDate = draft.lastCheckedDate.trim();
+  if (!DATE_YYYY_MM_DD_PATTERN.test(lastCheckedDate)) {
+    return { ok: false, error: 'Last checked date must be in YYYY-MM-DD format.' };
+  }
+  const styles = draft.styles.map((s) => s.trim()).filter(Boolean).slice(0, MAX_TAG_LIST);
+  const occasions = draft.occasions.map((s) => s.trim()).filter(Boolean).slice(0, MAX_TAG_LIST);
+
+  return {
+    ok: true,
+    data: {
+      title,
+      category: draft.category,
+      subtype: draft.subtype.trim().slice(0, MAX_SUBTYPE_LEN),
+      color,
+      styles,
+      occasions,
+      seller,
+      affiliateUrl,
+      budgetBand: draft.budgetBand,
+      imageUrl: rawImage,
+      lastCheckedDate,
+      hidden: Boolean(draft.hidden),
+    },
+  };
+}
+
+export interface ParsedAffiliateImportRow {
+  rowNumber: number;
+  rawTitle: string;
+  valid: boolean;
+  error?: string;
+  payload?: ValidatedAffiliateProductPayload;
+}
+
+function normalizeBudgetBand(raw: unknown): import('../types').AffiliateBudgetBand {
+  const s = String(raw ?? '').trim().toLowerCase().replace(/[^a-z0-9_]+/g, '_');
+  if (['under_5k', 'under5k', 'low', '0_5k'].includes(s)) return 'under_5k';
+  if (['5k_15k', '5_15k', '5k-15k'].includes(s)) return '5k_15k';
+  if (['15k_35k', '15_35k', 'mid'].includes(s)) return '15k_35k';
+  if (['35k_75k', '35_75k', 'high'].includes(s)) return '35k_75k';
+  if (['75k_plus', '75k', 'over_75k', 'luxury'].includes(s)) return '75k_plus';
+  return String(raw ?? '').trim() as import('../types').AffiliateBudgetBand;
+}
+
+export function parseAffiliateImportInput(rawText: string): ParsedAffiliateImportRow[] {
+  const trimmed = rawText.trim();
+  if (!trimmed) return [];
+  const rows = parseCsvRows(trimmed);
+  if (rows.length < 2) return [];
+  const headers = rows[0].map((h) => h.trim().toLowerCase());
+
+  return rows.slice(1).map((r, idx) => {
+    const rec: Record<string, string> = {};
+    headers.forEach((h, colIdx) => {
+      rec[h] = r[colIdx] ?? '';
+    });
+    const get = (...keys: string[]): string => {
+      for (const k of keys) {
+        if (k in rec && rec[k].trim() !== '') return rec[k].trim();
+      }
+      return '';
+    };
+
+    const rawTitle = get('title', 'name') || `Row ${idx + 2}`;
+    const draft: AffiliateProductDraftInput = {
+      title: get('title', 'name'),
+      category: get('category', 'cat').toLowerCase() as CategoryKey,
+      subtype: get('subtype', 'sub_type'),
+      color: get('color', 'colour'),
+      styles: splitListField(get('styles', 'style')),
+      occasions: splitListField(get('occasions', 'occasion')),
+      seller: get('seller', 'store', 'merchant'),
+      affiliateUrl: get('affiliateurl', 'affiliate_url', 'affiliatelink', 'affiliate_link', 'link', 'url'),
+      budgetBand: normalizeBudgetBand(get('budgetband', 'budget_band', 'band')),
+      imageUrl: get('imageurl', 'image_url', 'image'),
+      lastCheckedDate: get('lastcheckeddate', 'last_checked_date', 'lastchecked', 'checkeddate') || getTodayDateString(),
+      hidden: parseBoolYesNo(get('hidden'), false),
+    };
+
+    const res = validateAffiliateProductDraft(draft);
+    if (!res.ok) {
+      return { rowNumber: idx + 1, rawTitle, valid: false, error: res.error };
+    }
+    return { rowNumber: idx + 1, rawTitle: res.data.title, valid: true, payload: res.data };
+  });
+}
+
+export const AFFILIATE_CSV_TEMPLATE =
+  'title,category,subtype,color,styles,occasions,seller,affiliateUrl,budgetBand,imageUrl,lastCheckedDate,hidden\n';
+
+export interface EarningDraftInput {
+  id?: string;
+  month: string;
+  program: string;
+  amount: number;
+  ordersReported: number;
+  notes: string;
+}
+
+export interface ValidatedEarningPayload {
+  month: string;
+  program: string;
+  amount: number;
+  currency: 'INR';
+  ordersReported: number;
+  notes: string;
+}
+
+export function validateEarningDraft(
+  draft: EarningDraftInput,
+): { ok: true; data: ValidatedEarningPayload } | { ok: false; error: string } {
+  const month = draft.month.trim();
+  if (!MONTH_YYYY_MM_PATTERN.test(month)) {
+    return { ok: false, error: 'Month must be in YYYY-MM format (e.g. 2026-12).' };
+  }
+  const program = draft.program.trim();
+  if (!program || program.length > MAX_SHOP_NAME_LEN) {
+    return { ok: false, error: `Affiliate program or seller is required (1–${MAX_SHOP_NAME_LEN} chars).` };
+  }
+  const amount = Number(draft.amount);
+  if (!Number.isFinite(amount) || amount < 0 || amount > MAX_PRICE) {
+    return { ok: false, error: 'Commission amount must be 0 or greater.' };
+  }
+  const ordersReported = Number(draft.ordersReported || 0);
+  if (!Number.isFinite(ordersReported) || ordersReported < 0 || ordersReported > 1000000) {
+    return { ok: false, error: 'Reported orders must be 0 or greater.' };
+  }
+  return {
+    ok: true,
+    data: {
+      month,
+      program,
+      amount,
+      currency: 'INR',
+      ordersReported: Math.floor(ordersReported),
+      notes: draft.notes.trim().slice(0, MAX_NOTE_LEN),
+    },
+  };
+}

@@ -40,6 +40,10 @@ service cloud.firestore {
       return val is string && val.size() >= 8 && val.size() <= 500 && val.matches('^https?://[^\\s]+$');
     }
 
+    function isValidHttpsUrl(val) {
+      return val is string && val.size() >= 8 && val.size() <= 500 && val.matches('^https://[^\\s]+$');
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -229,6 +233,66 @@ service cloud.firestore {
         && (!('budgetBand' in data) || isBoundedString(data.budgetBand, 0, 32))
         && (!('productId' in data) || data.productId == '' || isValidId(data.productId))
         && data.createdAt is timestamp;
+    }
+
+    function isValidAffiliateProduct(data) {
+      return data.keys().hasAll([
+          'title', 'category', 'color', 'styles', 'occasions',
+          'seller', 'affiliateUrl', 'budgetBand', 'lastCheckedDate',
+          'hidden', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'category', 'subtype', 'color', 'styles', 'occasions',
+          'seller', 'affiliateUrl', 'budgetBand', 'imageUrl',
+          'lastCheckedDate', 'hidden', 'createdAt', 'updatedAt'
+        ])
+        && isBoundedString(data.title, 1, 160)
+        && data.category in ['outfit', 'jewellery', 'footwear', 'bag']
+        && (!('subtype' in data) || isBoundedString(data.subtype, 0, 80))
+        && isBoundedString(data.color, 1, 64)
+        && isBoundedList(data.styles, 20)
+        && (data.styles.size() == 0 || data.styles[0] is string)
+        && isBoundedList(data.occasions, 20)
+        && (data.occasions.size() == 0 || data.occasions[0] is string)
+        && isBoundedString(data.seller, 1, 120)
+        && isValidHttpsUrl(data.affiliateUrl)
+        && data.budgetBand in ['under_5k', '5k_15k', '15k_35k', '35k_75k', '75k_plus']
+        && (!('imageUrl' in data) || data.imageUrl == '' || isValidHttpsUrl(data.imageUrl))
+        && data.lastCheckedDate is string
+        && data.lastCheckedDate.size() == 10
+        && data.lastCheckedDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.hidden is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAffiliateClick(data) {
+      return data.keys().hasAll(['productId', 'date', 'createdAt'])
+        && data.keys().hasOnly(['productId', 'date', 'seller', 'category', 'createdAt'])
+        && isValidId(data.productId)
+        && data.date is string
+        && data.date.size() == 10
+        && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && (!('seller' in data) || isBoundedString(data.seller, 0, 120))
+        && (!('category' in data) || data.category in ['outfit', 'jewellery', 'footwear', 'bag'])
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAffiliateEarning(data) {
+      return data.keys().hasAll(['month', 'program', 'amount', 'currency', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'month', 'program', 'amount', 'currency', 'ordersReported', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.month is string
+        && data.month.size() == 7
+        && data.month.matches('^[0-9]{4}-[0-9]{2}$')
+        && isBoundedString(data.program, 1, 120)
+        && data.amount is number && data.amount >= 0 && data.amount <= 100000000
+        && data.currency in ['INR']
+        && (!('ordersReported' in data) || (data.ordersReported is number && data.ordersReported >= 0 && data.ordersReported <= 1000000))
+        && (!('notes' in data) || isBoundedString(data.notes, 0, 300))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
     }
 
     // ==================== SHOPS (PUBLIC APPROVED+ACTIVE READ; PENDING APPLY; ADMIN MANAGES) ====================
@@ -439,6 +503,73 @@ service cloud.firestore {
         && incoming().createdAt == request.time;
 
       allow update, delete: if false;
+    }
+
+    // ==================== AFFILIATE PRODUCTS (PUBLIC WHEN NOT HIDDEN; ADMIN WRITE ONLY) ====================
+    match /affiliateProducts/{productId} {
+      allow get: if isValidId(productId) && (
+        existing().get('hidden', true) == false
+        || isAdmin()
+      );
+      allow list: if existing().get('hidden', true) == false
+        || isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(productId)
+        && isValidAffiliateProduct(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(productId)
+        && isValidAffiliateProduct(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'category', 'subtype', 'color', 'styles', 'occasions',
+          'seller', 'affiliateUrl', 'budgetBand', 'imageUrl',
+          'lastCheckedDate', 'hidden', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    // ==================== AFFILIATE CLICKS (NO PII; NO PUBLIC BULK WRITES; ADMIN READ ONLY) ====================
+    match /clicks/{clickId} {
+      allow get: if isAdmin() && isValidId(clickId);
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(clickId)
+        && isValidAffiliateClick(incoming())
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/affiliateProducts/$(incoming().productId))
+        && get(/databases/$(database)/documents/affiliateProducts/$(incoming().productId)).data.get('hidden', true) == false;
+
+      allow update, delete: if false;
+    }
+
+    // ==================== AFFILIATE EARNINGS (ADMIN ONLY) ====================
+    match /earnings/{earningId} {
+      allow get: if isAdmin() && isValidId(earningId);
+      allow list: if isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(earningId)
+        && isValidAffiliateEarning(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(earningId)
+        && isValidAffiliateEarning(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'month', 'program', 'amount', 'currency', 'ordersReported', 'notes', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(earningId);
     }
   }
 }

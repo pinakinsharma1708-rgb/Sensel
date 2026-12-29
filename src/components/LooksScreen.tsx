@@ -162,7 +162,7 @@ export function LooksScreen({
         <div className="empty-state">
           <h2 className="empty-state-title">No products are live yet</h2>
           <p className="empty-state-desc">
-            Once approved shops and sellers publish available products, your matched looks will
+            Once affiliate picks or approved shop products are published, your matched looks will
             appear here.
           </p>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
@@ -259,7 +259,19 @@ export function LooksScreen({
                               <span>
                                 {catLabel} · {item.color}
                               </span>
-                              <span className="item-price">{formatINR(item.price)}</span>
+                              {item.isAffiliateListing ? (
+                                <span
+                                  style={{
+                                    fontSize: 12,
+                                    color: 'var(--ink-muted)',
+                                    fontWeight: 500,
+                                  }}
+                                >
+                                  Check price on seller&apos;s site
+                                </span>
+                              ) : (
+                                <span className="item-price">{formatINR(item.price)}</span>
+                              )}
                             </div>
                             <div className="item-name">{item.name}</div>
                             {item.sourceType === 'local_shop' ? (
@@ -305,7 +317,9 @@ export function LooksScreen({
                                         textDecoration: 'underline',
                                       }}
                                     >
-                                      {item.isAffiliate ? 'Affiliate link' : 'Product link'}
+                                      {item.isAffiliate || item.isAffiliateListing
+                                        ? 'Affiliate link'
+                                        : 'Product link'}
                                     </a>
                                   </>
                                 ) : null}
@@ -319,13 +333,31 @@ export function LooksScreen({
 
                   <div className="look-footer">
                     <div className="look-total-row">
-                      <div>
-                        <div className="look-total-label">Estimated Total</div>
-                        <div className="look-total-under tabular-nums">
-                          {formatINR(underBudget)} under budget
-                        </div>
-                      </div>
-                      <div className="look-total-amount">{formatINR(look.totalPrice)}</div>
+                      {look.hasAffiliateItems ? (
+                        <>
+                          <div>
+                            <div className="look-total-label">Total not confirmed</div>
+                            <div className="look-total-under">
+                              {(look.pricedItemCount || 0) > 0
+                                ? `Priced shop items: ${formatINR(look.totalPrice)} (excludes affiliate items)`
+                                : 'Includes affiliate items — check prices on each seller’s site'}
+                            </div>
+                          </div>
+                          <div className="look-total-amount" style={{ fontSize: 17 }}>
+                            Not confirmed
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div>
+                            <div className="look-total-label">Estimated Total</div>
+                            <div className="look-total-under tabular-nums">
+                              {formatINR(underBudget)} under budget
+                            </div>
+                          </div>
+                          <div className="look-total-amount">{formatINR(look.totalPrice)}</div>
+                        </>
+                      )}
                     </div>
 
                     <div
@@ -335,7 +367,9 @@ export function LooksScreen({
                         marginBottom: 10,
                       }}
                     >
-                      Prices can change. Online items are paid on the seller&apos;s site.
+                      {look.hasAffiliateItems
+                        ? "Total is not confirmed because this look includes affiliate items — check prices on each seller's site. As an Amazon Associate I earn from qualifying purchases."
+                        : "Prices can change. Online items are paid on the seller's site."}
                     </div>
 
                     <div className="look-actions">

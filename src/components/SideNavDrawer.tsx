@@ -6,8 +6,10 @@ import {
   CreditCard,
   Home,
   Inbox,
+  IndianRupee,
   LayoutDashboard,
   LayoutGrid,
+  Link2,
   LogIn,
   LogOut,
   Package,
@@ -30,6 +32,7 @@ interface SideNavDrawerProps {
   user: User | null;
   authReady: boolean;
   hasApprovedShop: boolean;
+  hasLiveShops?: boolean;
   isServerVerifiedAdmin: boolean;
   onClose: () => void;
   onNavigate: (view: ViewKey) => void;
@@ -48,6 +51,7 @@ export function SideNavDrawer({
   user,
   authReady,
   hasApprovedShop,
+  hasLiveShops = true,
   isServerVerifiedAdmin,
   onClose,
   onNavigate,
@@ -150,16 +154,18 @@ export function SideNavDrawer({
             </span>
           </button>
 
-          <button
-            type="button"
-            className={`drawer-item ${activeView === 'sellers' ? 'active' : ''}`}
-            onClick={() => navAndClose('sellers')}
-          >
-            <span className="drawer-item-left">
-              <Store size={18} />
-              <span>Shops</span>
-            </span>
-          </button>
+          {hasLiveShops && (
+            <button
+              type="button"
+              className={`drawer-item ${activeView === 'sellers' ? 'active' : ''}`}
+              onClick={() => navAndClose('sellers')}
+            >
+              <span className="drawer-item-left">
+                <Store size={18} />
+                <span>Shops</span>
+              </span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -359,6 +365,19 @@ export function SideNavDrawer({
               </button>
               <button
                 type="button"
+                className={`drawer-item ${activeView === 'admin' && adminTab === 'affiliate' ? 'active' : ''}`}
+                onClick={() => {
+                  onClose();
+                  onOpenAdminSection('affiliate');
+                }}
+              >
+                <span className="drawer-item-left">
+                  <Link2 size={18} />
+                  <span>Affiliate Products</span>
+                </span>
+              </button>
+              <button
+                type="button"
                 className={`drawer-item ${activeView === 'admin' && adminTab === 'requests' ? 'active' : ''}`}
                 onClick={() => {
                   onClose();
@@ -381,6 +400,19 @@ export function SideNavDrawer({
                 <span className="drawer-item-left">
                   <CreditCard size={18} />
                   <span>Payments</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                className={`drawer-item ${activeView === 'admin' && adminTab === 'earnings' ? 'active' : ''}`}
+                onClick={() => {
+                  onClose();
+                  onOpenAdminSection('earnings');
+                }}
+              >
+                <span className="drawer-item-left">
+                  <IndianRupee size={18} />
+                  <span>Earnings</span>
                 </span>
               </button>
             </nav>

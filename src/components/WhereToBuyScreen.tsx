@@ -14,6 +14,7 @@ interface SellerGroup {
   items: { category: CategoryKey; item: ProductRecord }[];
   subtotal: number;
   hasAffiliate: boolean;
+  hasUnpricedAffiliate: boolean;
 }
 
 interface WhereToBuyScreenProps {
@@ -66,12 +67,17 @@ export function WhereToBuyScreen({
           items: [],
           subtotal: 0,
           hasAffiliate: false,
+          hasUnpricedAffiliate: false,
         };
         map.set(key, group);
       }
       group.items.push({ category: catKey, item });
-      group.subtotal += item.price;
-      if (item.sourceType === 'online' && item.isAffiliate) {
+      if (!item.isAffiliateListing) {
+        group.subtotal += item.price;
+      } else {
+        group.hasUnpricedAffiliate = true;
+      }
+      if (item.sourceType === 'online' && (item.isAffiliate || item.isAffiliateListing)) {
         group.hasAffiliate = true;
       }
     }
@@ -91,6 +97,7 @@ export function WhereToBuyScreen({
 
   const hasOnlineItems = groups.some((g) => g.sourceType === 'online');
   const hasAnyAffiliate = groups.some((g) => g.hasAffiliate);
+  const hasUnpricedAffiliate = groups.some((g) => g.hasUnpricedAffiliate);
 
   const handleCopyShare = async () => {
     if (!shareUrl) return;
@@ -165,7 +172,11 @@ export function WhereToBuyScreen({
             ? 'Online items are paid for directly on the seller’s website — SENSEL does not process payments or handle orders.'
             : 'Contact or visit each local shop to confirm final pricing and availability.'}
           {hasAnyAffiliate && (
-            <> Links marked <strong>Affiliate link</strong> may earn a commission at no extra cost to you.</>
+            <>
+              {' '}
+              Links marked <strong>Affiliate link</strong> may earn a commission at no extra cost to
+              you. As an Amazon Associate I earn from qualifying purchases.
+            </>
           )}
         </div>
       </div>
@@ -210,13 +221,24 @@ export function WhereToBuyScreen({
         </div>
         <div style={{ textAlign: 'right' }}>
           <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
-            Estimated Look Total (prices can change)
+            {hasUnpricedAffiliate
+              ? 'Total is not confirmed (includes affiliate items)'
+              : 'Estimated Look Total (prices can change)'}
           </div>
           <div
             className="tabular-nums"
-            style={{ fontSize: 28, fontWeight: 700, color: 'var(--brand)', lineHeight: 1.15 }}
+            style={{
+              fontSize: hasUnpricedAffiliate ? 20 : 28,
+              fontWeight: 700,
+              color: 'var(--brand)',
+              lineHeight: 1.15,
+            }}
           >
-            {formatINR(look.totalPrice)}
+            {hasUnpricedAffiliate
+              ? look.totalPrice > 0
+                ? `${formatINR(look.totalPrice)} + affiliate items`
+                : "Check prices on seller's site"
+              : formatINR(look.totalPrice)}
           </div>
         </div>
       </div>
@@ -273,8 +295,12 @@ export function WhereToBuyScreen({
                   {group.items.length} {group.items.length === 1 ? 'item' : 'items'} · Seller
                   subtotal
                 </div>
-                <div className="tabular-nums" style={{ fontSize: 20, fontWeight: 700 }}>
-                  {formatINR(group.subtotal)}
+                <div className="tabular-nums" style={{ fontSize: group.hasUnpricedAffiliate ? 15 : 20, fontWeight: 700 }}>
+                  {group.hasUnpricedAffiliate
+                    ? group.subtotal > 0
+                      ? `${formatINR(group.subtotal)} + unpriced`
+                      : "Check price on seller's site"
+                    : formatINR(group.subtotal)}
                 </div>
               </div>
             </div>
@@ -338,9 +364,15 @@ export function WhereToBuyScreen({
                     </div>
 
                     <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
-                      <strong className="tabular-nums" style={{ fontSize: 17, color: 'var(--brand)' }}>
-                        {formatINR(item.price)}
-                      </strong>
+                      {item.isAffiliateListing ? (
+                        <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-muted)' }}>
+                          Check price on seller&apos;s site
+                        </span>
+                      ) : (
+                        <strong className="tabular-nums" style={{ fontSize: 17, color: 'var(--brand)' }}>
+                          {formatINR(item.price)}
+                        </strong>
+                      )}
                       {item.sourceType === 'local_shop' && (
                         <button
                           type="button"
@@ -356,7 +388,7 @@ export function WhereToBuyScreen({
                           href={safeUrl}
                           target="_blank"
                           rel={
-                            item.isAffiliate
+                            item.isAffiliate || item.isAffiliateListing
                               ? 'noopener noreferrer sponsored'
                               : 'noopener noreferrer'
                           }
@@ -364,7 +396,9 @@ export function WhereToBuyScreen({
                           className="btn btn-primary"
                           style={{ minHeight: 36, padding: '6px 12px', fontSize: 13 }}
                         >
-                          {item.isAffiliate ? 'Open (Affiliate)' : 'Open Seller Link'}
+                          {item.isAffiliate || item.isAffiliateListing
+                            ? 'Affiliate link'
+                            : 'Open Seller Link'}
                         </a>
                       )}
                     </div>

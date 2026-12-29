@@ -86,15 +86,16 @@ export function resolveSharedLook(catalog: ProductRecord[]): ParsedSharedLook {
   const orderedCats = CATEGORIES.map((c) => c.key).filter((k) =>
     neededCategories.includes(k),
   );
-  const totalPrice = orderedCats.reduce(
-    (sum, k) => sum + Number(items[k]?.price || 0),
-    0,
-  );
+  const resolvedItems = orderedCats
+    .map((k) => items[k])
+    .filter((it): it is ProductRecord => Boolean(it));
+  const hasAffiliateItems = resolvedItems.some((it) => Boolean(it.isAffiliateListing));
+  const pricedItems = resolvedItems.filter((it) => !it.isAffiliateListing);
+  const totalPrice = pricedItems.reduce((sum, it) => sum + Number(it.price || 0), 0);
   const sellerKeys = new Set(
-    orderedCats
-      .map((k) => items[k])
-      .filter((it): it is ProductRecord => Boolean(it))
-      .map((it) => it.shopId || `${it.sourceType}:${it.sellerName || it.shopName}`),
+    resolvedItems.map(
+      (it) => it.shopId || `${it.sourceType}:${it.sellerName || it.shopName}`,
+    ),
   );
   const signature = orderedCats.map((k) => `${k}:${items[k]?.id || ''}`).join('|');
 
@@ -115,6 +116,8 @@ export function resolveSharedLook(catalog: ProductRecord[]): ParsedSharedLook {
       skippedCategories: [],
       items,
       totalPrice,
+      hasAffiliateItems,
+      pricedItemCount: pricedItems.length,
       sellerCount: sellerKeys.size,
       saved: false,
       signature,

@@ -19,6 +19,7 @@ interface PlannerScreenProps {
   availableAreas: string[];
   customStyleOptions: string[];
   matchingCount: number;
+  hasLocalShopProducts?: boolean;
   onSelectOccasion: (occ: string) => void;
   onSelectArea: (area: string) => void;
   onSelectSourceFilter: (src: SourceFilterKey) => void;
@@ -44,6 +45,7 @@ export function PlannerScreen({
   availableAreas,
   customStyleOptions,
   matchingCount,
+  hasLocalShopProducts = true,
   onSelectOccasion,
   onSelectArea,
   onSelectSourceFilter,
@@ -147,68 +149,72 @@ export function PlannerScreen({
               ))}
             </div>
 
-            <hr className="panel-divider" />
-
-            <div className="field-head">
-              <h2 className="field-title">Shop source &amp; area</h2>
-              <span className="field-hint">Local shops or online sellers</span>
-            </div>
-            <div className="option-group" style={{ marginBottom: 12 }}>
-              <button
-                type="button"
-                className={`opt-btn ${request.sourceFilter === 'all' ? 'selected-soft' : ''}`}
-                onClick={() => onSelectSourceFilter('all')}
-              >
-                Local &amp; Online
-              </button>
-              <button
-                type="button"
-                className={`opt-btn ${request.sourceFilter === 'local_shop' ? 'selected-soft' : ''}`}
-                onClick={() => onSelectSourceFilter('local_shop')}
-              >
-                Local Shops Only
-              </button>
-              <button
-                type="button"
-                className={`opt-btn ${request.sourceFilter === 'online' ? 'selected-soft' : ''}`}
-                onClick={() => onSelectSourceFilter('online')}
-              >
-                Online Only
-              </button>
-            </div>
-
-            {request.sourceFilter !== 'online' && (
+            {hasLocalShopProducts && (
               <>
-                <div className="option-group">
-                  {areaChoices.map((area) => (
-                    <button
-                      key={area}
-                      type="button"
-                      className={`opt-btn ${request.area === area ? 'selected' : ''}`}
-                      onClick={() => onSelectArea(area)}
-                    >
-                      {area}
-                    </button>
-                  ))}
+                <hr className="panel-divider" />
+
+                <div className="field-head">
+                  <h2 className="field-title">Shop source &amp; area</h2>
+                  <span className="field-hint">Local shops or online sellers</span>
                 </div>
-                <label
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    marginTop: 12,
-                    fontSize: 13.5,
-                    color: 'var(--ink-muted)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={request.deliversOnly}
-                    onChange={(e) => onToggleDeliversOnly(e.target.checked)}
-                  />
-                  Only local shops that offer delivery
-                </label>
+                <div className="option-group" style={{ marginBottom: 12 }}>
+                  <button
+                    type="button"
+                    className={`opt-btn ${request.sourceFilter === 'all' ? 'selected-soft' : ''}`}
+                    onClick={() => onSelectSourceFilter('all')}
+                  >
+                    Local &amp; Online
+                  </button>
+                  <button
+                    type="button"
+                    className={`opt-btn ${request.sourceFilter === 'local_shop' ? 'selected-soft' : ''}`}
+                    onClick={() => onSelectSourceFilter('local_shop')}
+                  >
+                    Local Shops Only
+                  </button>
+                  <button
+                    type="button"
+                    className={`opt-btn ${request.sourceFilter === 'online' ? 'selected-soft' : ''}`}
+                    onClick={() => onSelectSourceFilter('online')}
+                  >
+                    Online Only
+                  </button>
+                </div>
+
+                {request.sourceFilter !== 'online' && (
+                  <>
+                    <div className="option-group">
+                      {areaChoices.map((area) => (
+                        <button
+                          key={area}
+                          type="button"
+                          className={`opt-btn ${request.area === area ? 'selected' : ''}`}
+                          onClick={() => onSelectArea(area)}
+                        >
+                          {area}
+                        </button>
+                      ))}
+                    </div>
+                    <label
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        marginTop: 12,
+                        fontSize: 13.5,
+                        color: 'var(--ink-muted)',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={request.deliversOnly}
+                        onChange={(e) => onToggleDeliversOnly(e.target.checked)}
+                      />
+                      Only local shops that offer delivery
+                    </label>
+                  </>
+                )}
               </>
             )}
 

@@ -13,7 +13,10 @@ import {
   deletePaymentAdmin,
   deleteProductDoc,
   deleteShopDoc,
+  fetchAdminAffiliateProducts,
   fetchAdminCatalog,
+  fetchAffiliateClicksAdmin,
+  fetchAffiliateEarningsAdmin,
   fetchAllItemRequestsAdmin,
   fetchAllPaymentsAdmin,
   fetchAnalyticsSummaryAdmin,
@@ -50,6 +53,9 @@ import {
 } from '../lib/validation';
 import type {
   AdminTab,
+  AffiliateClickRecord,
+  AffiliateEarningRecord,
+  AffiliateProductRecord,
   AnalyticsSummary,
   CategoryKey,
   ItemRequestRecord,
@@ -61,6 +67,8 @@ import type {
   ProductSourceType,
   SellerRecord,
 } from '../types';
+import { AdminAffiliatePanel } from './AdminAffiliatePanel';
+import { AdminEarningsPanel } from './AdminEarningsPanel';
 import { getStatusColor, getStatusLabel } from './RequestItemModal';
 
 interface AdminScreenProps {
@@ -158,6 +166,9 @@ export function AdminScreen({
   const [shops, setShops] = useState<SellerRecord[]>([]);
   const [requests, setRequests] = useState<ItemRequestRecord[]>([]);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
+  const [affiliateProducts, setAffiliateProducts] = useState<AffiliateProductRecord[]>([]);
+  const [clicks, setClicks] = useState<AffiliateClickRecord[]>([]);
+  const [earnings, setEarnings] = useState<AffiliateEarningRecord[]>([]);
   const [requestFilter, setRequestFilter] = useState<'all' | ItemRequestStatus>('all');
   const [activity, setActivity] = useState<AnalyticsSummary | null>(null);
   const [requestDrafts, setRequestDrafts] = useState<
@@ -192,19 +203,26 @@ export function AdminScreen({
     setLoading(true);
     setErrorMsg('');
     try {
-      const [data, reqs, summary, pays, billingSummary] = await Promise.all([
-        fetchAdminCatalog(),
-        fetchAllItemRequestsAdmin(),
-        fetchAnalyticsSummaryAdmin(),
-        fetchAllPaymentsAdmin(),
-        user ? fetchAdminBillingSummary(user).catch(() => null) : Promise.resolve(null),
-      ]);
+      const [data, reqs, summary, pays, billingSummary, affItems, clickDocs, earningDocs] =
+        await Promise.all([
+          fetchAdminCatalog(),
+          fetchAllItemRequestsAdmin(),
+          fetchAnalyticsSummaryAdmin(),
+          fetchAllPaymentsAdmin(),
+          user ? fetchAdminBillingSummary(user).catch(() => null) : Promise.resolve(null),
+          fetchAdminAffiliateProducts().catch(() => [] as AffiliateProductRecord[]),
+          fetchAffiliateClicksAdmin().catch(() => [] as AffiliateClickRecord[]),
+          fetchAffiliateEarningsAdmin().catch(() => [] as AffiliateEarningRecord[]),
+        ]);
       setProducts(data.products);
       setShops(data.shops);
       setRequests(reqs);
       setActivity(summary);
       setPayments(pays);
       setAdminBilling(billingSummary);
+      setAffiliateProducts(affItems);
+      setClicks(clickDocs);
+      setEarnings(earningDocs);
       const nextDrafts: Record<string, { status: ItemRequestStatus; adminNote: string }> = {};
       reqs.forEach((r) => {
         nextDrafts[r.id] = { status: r.status, adminNote: r.adminNote };
@@ -587,6 +605,17 @@ export function AdminScreen({
         <button
           type="button"
           role="tab"
+          aria-selected={tab === 'affiliate'}
+          className={`subtab-btn ${tab === 'affiliate' ? 'active' : ''}`}
+          onClick={() => setTab('affiliate')}
+        >
+          {affiliateProducts.length > 0
+            ? `Affiliate Products (${affiliateProducts.length})`
+            : 'Affiliate Products'}
+        </button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={tab === 'requests'}
           className={`subtab-btn ${tab === 'requests' ? 'active' : ''}`}
           onClick={() => setTab('requests')}
@@ -602,11 +631,24 @@ export function AdminScreen({
         >
           {payments.length > 0 ? `Payments (${payments.length})` : 'Payments'}
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'earnings'}
+          className={`subtab-btn ${tab === 'earnings' ? 'active' : ''}`}
+          onClick={() => setTab('earnings')}
+        >
+          Earnings
+        </button>
       </div>
 
       {tab === 'overview' && (
         <div style={{ display: 'grid', gap: 20 }}>
           <div className="stat-grid" style={{ marginBottom: 0 }}>
+            <div className="stat-card">
+              <div className="stat-label">Affiliate products</div>
+              <div className="stat-value">{affiliateProducts.length}</div>
+            </div>
             <div className="stat-card">
               <div className="stat-label">Pending applications</div>
               <div className="stat-value">{pendingShops.length}</div>
@@ -616,7 +658,7 @@ export function AdminScreen({
               <div className="stat-value">{shops.length}</div>
             </div>
             <div className="stat-card">
-              <div className="stat-label">Products</div>
+              <div className="stat-label">Shop products</div>
               <div className="stat-value">{products.length}</div>
             </div>
             <div className="stat-card">
@@ -2405,6 +2447,29 @@ export function AdminScreen({
           )}
         </div>
         </div>
+      )}
+
+      {tab === 'affiliate' && (
+        <AdminAffiliatePanel
+          items={affiliateProducts}
+          loading={loading}
+          onChanged={async () => {
+            await loadAdminData();
+            onCatalogChanged();
+          }}
+          onNotify={onNotify}
+        />
+      )}
+
+      {tab === 'earnings' && (
+        <AdminEarningsPanel
+          affiliateProducts={affiliateProducts}
+          clicks={clicks}
+          earnings={earnings}
+          loading={loading}
+          onChanged={loadAdminData}
+          onNotify={onNotify}
+        />
       )}
     </section>
   );

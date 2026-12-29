@@ -118,6 +118,57 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["eventType", "createdAt"]
+    },
+    "AffiliateProduct": {
+      "title": "AffiliateProduct",
+      "description": "Admin-curated affiliate item written in admin's own words with optional own image and internal budget band (never displayed as a price). Public read when not hidden; admin-only write.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "category": { "type": "string", "enum": ["outfit", "jewellery", "footwear", "bag"] },
+        "subtype": { "type": "string", "maxLength": 80 },
+        "color": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "styles": { "type": "array" },
+        "occasions": { "type": "array" },
+        "seller": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "affiliateUrl": { "type": "string", "minLength": 8, "maxLength": 500, "pattern": "^https://[^\\s]+$" },
+        "budgetBand": { "type": "string", "enum": ["under_5k", "5k_15k", "15k_35k", "35k_75k", "75k_plus"] },
+        "imageUrl": { "type": "string", "maxLength": 500, "pattern": "^https://[^\\s]+$" },
+        "lastCheckedDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "hidden": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "color", "styles", "occasions", "seller", "affiliateUrl", "budgetBand", "lastCheckedDate", "hidden", "createdAt", "updatedAt"]
+    },
+    "AffiliateClick": {
+      "title": "AffiliateClick",
+      "description": "Anonymous affiliate link click recorded by product and date with zero personal data. Requires verified sign-in and active affiliateProducts reference. Admin-only read; immutable.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "seller": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "enum": ["outfit", "jewellery", "footwear", "bag"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "date", "createdAt"]
+    },
+    "AffiliateEarning": {
+      "title": "AffiliateEarning",
+      "description": "Monthly commission entered manually by admin from official affiliate reports. Never derived from click counts. Admin-only read and write.",
+      "type": "object",
+      "properties": {
+        "month": { "type": "string", "minLength": 7, "maxLength": 7, "pattern": "^[0-9]{4}-[0-9]{2}$" },
+        "program": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "enum": ["INR"] },
+        "ordersReported": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["month", "program", "amount", "currency", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -140,6 +191,18 @@
     "/analyticsEvents/{eventId}": {
       "schema": { "$ref": "#/entities/AnalyticsEvent" },
       "description": "Create: verified signed-in user only (no public writes, no PII). Read: admin only. Immutable."
+    },
+    "/affiliateProducts/{productId}": {
+      "schema": { "$ref": "#/entities/AffiliateProduct" },
+      "description": "Public read when hidden == false. Write (create/update/delete): admin only."
+    },
+    "/clicks/{clickId}": {
+      "schema": { "$ref": "#/entities/AffiliateClick" },
+      "description": "Read: admin only. Create: verified signed-in user referencing visible affiliateProducts doc, strict no-PII schema, server timestamp. Immutable (no update/delete)."
+    },
+    "/earnings/{earningId}": {
+      "schema": { "$ref": "#/entities/AffiliateEarning" },
+      "description": "Read and write: admin only."
     }
   }
 }

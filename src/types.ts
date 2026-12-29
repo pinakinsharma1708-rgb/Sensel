@@ -21,8 +21,10 @@ export type AdminTab =
   | 'applications'
   | 'shops'
   | 'products'
+  | 'affiliate'
   | 'requests'
-  | 'payments';
+  | 'payments'
+  | 'earnings';
 export type CategoryKey = 'outfit' | 'jewellery' | 'footwear' | 'bag';
 export type ProductSourceType = 'local_shop' | 'online';
 export type SourceFilterKey = 'all' | 'local_shop' | 'online';
@@ -80,6 +82,52 @@ export interface SellerRecord {
   updatedAt?: unknown;
 }
 
+export type AffiliateBudgetBand =
+  | 'under_5k'
+  | '5k_15k'
+  | '15k_35k'
+  | '35k_75k'
+  | '75k_plus';
+
+export interface AffiliateProductRecord {
+  id: string;
+  title: string;
+  category: CategoryKey;
+  subtype: string;
+  color: string;
+  styles: string[];
+  occasions: string[];
+  seller: string;
+  affiliateUrl: string;
+  budgetBand: AffiliateBudgetBand;
+  imageUrl: string;
+  lastCheckedDate: string;
+  hidden: boolean;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface AffiliateClickRecord {
+  id: string;
+  productId: string;
+  date: string;
+  seller: string;
+  category: CategoryKey | '';
+  createdAt?: unknown;
+}
+
+export interface AffiliateEarningRecord {
+  id: string;
+  month: string;
+  program: string;
+  amount: number;
+  currency: 'INR';
+  ordersReported: number;
+  notes: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
 export interface ProductRecord {
   id: string;
   sku: string;
@@ -92,6 +140,10 @@ export interface ProductRecord {
   sellerName: string;
   productUrl: string;
   isAffiliate?: boolean;
+  isAffiliateListing?: boolean;
+  budgetBand?: AffiliateBudgetBand;
+  imageUrl?: string;
+  lastCheckedDate?: string;
   category: CategoryKey;
   subtype: string;
   name: string;
@@ -138,6 +190,8 @@ export interface CuratedLook {
   skippedCategories: string[];
   items: Partial<Record<CategoryKey, ProductRecord>>;
   totalPrice: number;
+  hasAffiliateItems?: boolean;
+  pricedItemCount?: number;
   sellerCount: number;
   saved: boolean;
   signature: string;

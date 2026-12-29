@@ -88,12 +88,16 @@ export const SavedScreen: React.FC<SavedScreenProps> = ({
                     className="tabular-nums"
                     style={{
                       fontFamily: 'var(--font-serif)',
-                      fontSize: 24,
+                      fontSize: look.hasAffiliateItems ? 18 : 24,
                       fontWeight: 700,
                       color: 'var(--brand)',
                     }}
                   >
-                    {formatINR(look.totalPrice)}
+                    {look.hasAffiliateItems
+                      ? look.totalPrice > 0
+                        ? `${formatINR(look.totalPrice)} (total not confirmed)`
+                        : 'Total not confirmed'
+                      : formatINR(look.totalPrice)}
                   </div>
                 </div>
 
@@ -117,7 +121,10 @@ export const SavedScreen: React.FC<SavedScreenProps> = ({
                           className="tabular-nums"
                           style={{ color: 'var(--ink-muted)', fontSize: 13 }}
                         >
-                          {formatINR(item.price)} · {item.shopName || item.sellerName}
+                          {item.isAffiliateListing
+                            ? "Check price on seller's site · Affiliate link"
+                            : formatINR(item.price)}{' '}
+                          · {item.shopName || item.sellerName}
                         </div>
                       </div>
                     );

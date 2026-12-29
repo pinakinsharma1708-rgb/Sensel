@@ -24,6 +24,10 @@ import {
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import type {
+  AffiliateBudgetBand,
+  AffiliateClickRecord,
+  AffiliateEarningRecord,
+  AffiliateProductRecord,
   AnalyticsEventInput,
   AnalyticsSummary,
   CategoryKey,
@@ -38,10 +42,14 @@ import type {
 } from '../types';
 import { OperationType } from '../types';
 import {
+  ALLOWED_AFFILIATE_BUDGET_BANDS,
   MAX_NOTE_LEN,
+  getTodayDateString,
   makeUniqueDocId,
   sanitizeAnalyticsPayload,
   slugifyDocId,
+  type ValidatedAffiliateProductPayload,
+  type ValidatedEarningPayload,
   type ValidatedItemRequestInput,
   type ValidatedPaymentPayload,
   type ValidatedProductPayload,
@@ -839,5 +847,301 @@ export async function deletePaymentAdmin(id: string): Promise<void> {
     await deleteDoc(doc(db, 'payments', id));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `payments/${id}`);
+  }
+}
+
+// ==================== AFFILIATE PRODUCTS, CLICKS & EARNINGS ====================
+function mapAffiliateProductDoc(
+  id: string,
+  data: Record<string, unknown>,
+): AffiliateProductRecord {
+  const rawBand = String(data.budgetBand || '15k_35k') as AffiliateBudgetBand;
+  const rawCat = String(data.category || 'outfit');
+  return {
+    id,
+    title: String(data.title || ''),
+    category: (['outfit', 'jewellery', 'footwear', 'bag'].includes(rawCat)
+      ? rawCat
+      : 'outfit') as CategoryKey,
+    subtype: String(data.subtype || ''),
+    color: String(data.color || ''),
+    styles: Array.isArray(data.styles) ? data.styles.map(String) : [],
+    occasions: Array.isArray(data.occasions) ? data.occasions.map(String) : [],
+    seller: String(data.seller || ''),
+    affiliateUrl: String(data.affiliateUrl || ''),
+    budgetBand: ALLOWED_AFFILIATE_BUDGET_BANDS.includes(rawBand) ? rawBand : '15k_35k',
+    imageUrl: String(data.imageUrl || ''),
+    lastCheckedDate: String(data.lastCheckedDate || ''),
+    hidden: Boolean(data.hidden),
+    createdAt: data.createdAt,
+    updatedAt: data.updatedAt,
+  };
+}
+
+export function affiliateProductToCatalogItem(
+  ap: AffiliateProductRecord,
+): ProductRecord {
+  return {
+    id: ap.id,
+    sku: 'AFF',
+    sourceType: 'online',
+    shopId: '',
+    ownerUid: '',
+    shopName: ap.seller,
+    area: 'Online',
+    delivers: true,
+    sellerName: ap.seller,
+    productUrl: ap.affiliateUrl,
+    isAffiliate: true,
+    isAffiliateListing: true,
+    budgetBand: ap.budgetBand,
+    imageUrl: ap.imageUrl,
+    lastCheckedDate: ap.lastCheckedDate,
+    category: ap.category,
+    subtype: ap.subtype,
+    name: ap.title,
+    price: 0, // Never store or display a fake/scraped price for affiliate items
+    color: ap.color,
+    occasions: ap.occasions,
+    styles: ap.styles,
+    available: !ap.hidden,
+    approved: !ap.hidden,
+    isSample: false,
+    createdAt: ap.createdAt,
+    updatedAt: ap.updatedAt,
+  };
+}
+
+export async function fetchPublicAffiliateProducts(): Promise<AffiliateProductRecord[]> {
+  try {
+    const snap = await getDocs(
+      query(
+        collection(db, 'affiliateProducts'),
+        where('hidden', '==', false),
+        limit(300),
+      ),
+    );
+    return snap.docs.map((d) => mapAffiliateProductDoc(d.id, d.data()));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'affiliateProducts');
+  }
+}
+
+export async function fetchAdminAffiliateProducts(): Promise<AffiliateProductRecord[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'affiliateProducts'), limit(500)));
+    return snap.docs
+      .map((d) => mapAffiliateProductDoc(d.id, d.data()))
+      .sort((a, b) => getTimeMs(b.updatedAt || b.createdAt) - getTimeMs(a.updatedAt || a.createdAt));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'affiliateProducts');
+  }
+}
+
+export async function saveAffiliateProductAdmin(
+  existingId: string | null,
+  payload: ValidatedAffiliateProductPayload,
+): Promise<string> {
+  const id = existingId || makeUniqueDocId('aff', payload.title);
+  const path = `affiliateProducts/${id}`;
+  try {
+    if (existingId) {
+      await updateDoc(doc(db, 'affiliateProducts', id), {
+        title: payload.title,
+        category: payload.category,
+        subtype: payload.subtype,
+        color: payload.color,
+        styles: payload.styles,
+        occasions: payload.occasions,
+        seller: payload.seller,
+        affiliateUrl: payload.affiliateUrl,
+        budgetBand: payload.budgetBand,
+        imageUrl: payload.imageUrl,
+        lastCheckedDate: payload.lastCheckedDate,
+        hidden: payload.hidden,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(doc(db, 'affiliateProducts', id), {
+        ...payload,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, existingId ? OperationType.UPDATE : OperationType.CREATE, path);
+  }
+}
+
+export async function toggleAffiliateHiddenAdmin(
+  id: string,
+  hidden: boolean,
+): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'affiliateProducts', id), {
+      hidden,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `affiliateProducts/${id}`);
+  }
+}
+
+export async function deleteAffiliateProductAdmin(id: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'affiliateProducts', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `affiliateProducts/${id}`);
+  }
+}
+
+export async function importAffiliateProductsBatch(
+  rows: ValidatedAffiliateProductPayload[],
+): Promise<number> {
+  let imported = 0;
+  try {
+    for (let i = 0; i < rows.length; i += 400) {
+      const batch = writeBatch(db);
+      for (const row of rows.slice(i, i + 400)) {
+        const id = makeUniqueDocId('aff', `${row.seller}-${row.title}`);
+        batch.set(doc(db, 'affiliateProducts', id), {
+          ...row,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        imported += 1;
+      }
+      await batch.commit();
+    }
+    return imported;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'affiliateProducts');
+  }
+}
+
+// Record click by product and date with ZERO personal data.
+// Passes through the server rate-limiter/dedup endpoint first to block bulk click spam.
+// Writes to Firestore `clicks` only when signed in with a verified Google account (no public writes).
+export async function recordAffiliateClick(product: ProductRecord): Promise<void> {
+  if (!product.isAffiliateListing) return;
+  const date = getTodayDateString();
+  try {
+    const guardRes = await fetch('/api/affiliate/click', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ productId: product.id, date }),
+    });
+    if (!guardRes.ok) return;
+    const guardData = (await guardRes.json()) as { allowed?: boolean };
+    if (!guardData.allowed) return;
+
+    const user = auth.currentUser;
+    if (!user || !user.emailVerified) return;
+
+    const clickId = makeUniqueDocId('clk', `${product.id}-${date}`);
+    await setDoc(doc(db, 'clicks', clickId), {
+      productId: product.id.slice(0, 128),
+      date,
+      seller: (product.sellerName || product.shopName || '').slice(0, 120),
+      category: product.category,
+      createdAt: serverTimestamp(),
+    });
+  } catch {
+    // Non-blocking: never interrupt outbound affiliate navigation
+  }
+}
+
+function mapAffiliateClickDoc(
+  id: string,
+  data: Record<string, unknown>,
+): AffiliateClickRecord {
+  const rawCat = String(data.category || '');
+  return {
+    id,
+    productId: String(data.productId || ''),
+    date: String(data.date || ''),
+    seller: String(data.seller || ''),
+    category: (['outfit', 'jewellery', 'footwear', 'bag'].includes(rawCat)
+      ? rawCat
+      : '') as CategoryKey | '',
+    createdAt: data.createdAt,
+  };
+}
+
+export async function fetchAffiliateClicksAdmin(): Promise<AffiliateClickRecord[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'clicks'), limit(1000)));
+    return snap.docs
+      .map((d) => mapAffiliateClickDoc(d.id, d.data()))
+      .sort((a, b) => getTimeMs(b.createdAt) - getTimeMs(a.createdAt));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'clicks');
+  }
+}
+
+function mapAffiliateEarningDoc(
+  id: string,
+  data: Record<string, unknown>,
+): AffiliateEarningRecord {
+  return {
+    id,
+    month: String(data.month || ''),
+    program: String(data.program || ''),
+    amount: Number(data.amount || 0),
+    currency: 'INR',
+    ordersReported: Number(data.ordersReported || 0),
+    notes: String(data.notes || ''),
+    createdAt: data.createdAt,
+    updatedAt: data.updatedAt,
+  };
+}
+
+export async function fetchAffiliateEarningsAdmin(): Promise<AffiliateEarningRecord[]> {
+  try {
+    const snap = await getDocs(query(collection(db, 'earnings'), limit(300)));
+    return snap.docs
+      .map((d) => mapAffiliateEarningDoc(d.id, d.data()))
+      .sort((a, b) => b.month.localeCompare(a.month));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'earnings');
+  }
+}
+
+export async function saveAffiliateEarningAdmin(
+  existingId: string | null,
+  payload: ValidatedEarningPayload,
+): Promise<string> {
+  const id = existingId || makeUniqueDocId('ern', `${payload.month}-${payload.program}`);
+  const path = `earnings/${id}`;
+  try {
+    if (existingId) {
+      await updateDoc(doc(db, 'earnings', id), {
+        month: payload.month,
+        program: payload.program,
+        amount: payload.amount,
+        currency: payload.currency,
+        ordersReported: payload.ordersReported,
+        notes: payload.notes,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(doc(db, 'earnings', id), {
+        ...payload,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, existingId ? OperationType.UPDATE : OperationType.CREATE, path);
+  }
+}
+
+export async function deleteAffiliateEarningAdmin(id: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'earnings', id));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `earnings/${id}`);
   }
 }

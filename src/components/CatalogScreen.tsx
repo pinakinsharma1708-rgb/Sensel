@@ -38,6 +38,15 @@ export function CatalogScreen({
   const [area, setArea] = useState<string>(ALL_AREAS_LABEL);
   const [occasion, setOccasion] = useState<string>('All Occasions');
 
+  const hasLocalItems = useMemo(
+    () => products.some((p) => p.sourceType === 'local_shop'),
+    [products],
+  );
+  const hasAffiliateItems = useMemo(
+    () => products.some((p) => Boolean(p.isAffiliate || p.isAffiliateListing)),
+    [products],
+  );
+
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim();
     return products.filter((item) => {
@@ -96,38 +105,42 @@ export function CatalogScreen({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
-            <select
-              aria-label="Filter by source"
-              className="select-input"
-              style={{ width: 170 }}
-              value={sourceFilter}
-              onChange={(e) => {
-                const next = e.target.value as SourceFilterKey;
-                setSourceFilter(next);
-                onFilterSearch({ sourceType: next, area, occasion, category });
-              }}
-            >
-              <option value="all">Local &amp; Online</option>
-              <option value="local_shop">Local Shops</option>
-              <option value="online">Online Sellers</option>
-            </select>
-            <select
-              aria-label="Filter by neighbourhood area"
-              className="select-input"
-              style={{ width: 195 }}
-              value={area}
-              onChange={(e) => {
-                const next = e.target.value;
-                setArea(next);
-                onFilterSearch({ sourceType: sourceFilter, area: next, occasion, category });
-              }}
-            >
-              {availableAreas.map((a) => (
-                <option key={a} value={a}>
-                  {a}
-                </option>
-              ))}
-            </select>
+            {hasLocalItems && (
+              <>
+                <select
+                  aria-label="Filter by source"
+                  className="select-input"
+                  style={{ width: 170 }}
+                  value={sourceFilter}
+                  onChange={(e) => {
+                    const next = e.target.value as SourceFilterKey;
+                    setSourceFilter(next);
+                    onFilterSearch({ sourceType: next, area, occasion, category });
+                  }}
+                >
+                  <option value="all">Local &amp; Online</option>
+                  <option value="local_shop">Local Shops</option>
+                  <option value="online">Online Sellers</option>
+                </select>
+                <select
+                  aria-label="Filter by neighbourhood area"
+                  className="select-input"
+                  style={{ width: 195 }}
+                  value={area}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setArea(next);
+                    onFilterSearch({ sourceType: sourceFilter, area: next, occasion, category });
+                  }}
+                >
+                  {availableAreas.map((a) => (
+                    <option key={a} value={a}>
+                      {a}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
             <select
               aria-label="Filter by occasion"
               className="select-input"
@@ -170,6 +183,15 @@ export function CatalogScreen({
               );
             })}
           </div>
+
+          {hasAffiliateItems && (
+            <div className="notice-line" style={{ marginBottom: 18, fontSize: 13 }}>
+              <span>
+                Items marked <strong>Affiliate link</strong> have no price shown here — check price
+                on the seller&apos;s site. As an Amazon Associate I earn from qualifying purchases.
+              </span>
+            </div>
+          )}
 
           {filtered.length === 0 ? (
             <div className="empty-state">
@@ -255,14 +277,16 @@ export function CatalogScreen({
                             href={safeUrl}
                             target="_blank"
                             rel={
-                              item.isAffiliate
+                              item.isAffiliate || item.isAffiliateListing
                                 ? 'noopener noreferrer sponsored'
                                 : 'noopener noreferrer'
                             }
                             onClick={() => onLinkClick(item)}
                             style={{ color: 'var(--brand)', fontWeight: 600 }}
                           >
-                            {item.isAffiliate ? 'Affiliate link' : 'View product'}
+                            {item.isAffiliate || item.isAffiliateListing
+                              ? 'Affiliate link'
+                              : 'View product'}
                           </a>
                         </>
                       ) : null}
@@ -272,12 +296,24 @@ export function CatalogScreen({
                     Occasions: {item.occasions.join(', ')}
                   </div>
                   <div className="catalog-price-row">
-                    <strong
-                      className="tabular-nums"
-                      style={{ fontSize: 18, color: 'var(--brand)' }}
-                    >
-                      {formatINR(item.price)}
-                    </strong>
+                    {item.isAffiliateListing ? (
+                      <span
+                        style={{
+                          fontSize: 13,
+                          fontWeight: 600,
+                          color: 'var(--ink-muted)',
+                        }}
+                      >
+                        Check price on seller&apos;s site
+                      </span>
+                    ) : (
+                      <strong
+                        className="tabular-nums"
+                        style={{ fontSize: 18, color: 'var(--brand)' }}
+                      >
+                        {formatINR(item.price)}
+                      </strong>
+                    )}
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                       {item.sourceType === 'local_shop' && (
                         <button

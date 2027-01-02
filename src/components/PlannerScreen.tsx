@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
 import {
   AREAS,
   BUDGET_PRESETS,
@@ -34,11 +35,71 @@ interface PlannerScreenProps {
   onBuildLooks: () => void;
 }
 
-const PLANNER_STEPS = [
-  { id: 1 as const, kicker: 'Step 1', title: 'Occasion & budget' },
-  { id: 2 as const, kicker: 'Step 2', title: 'Style & colours' },
-  { id: 3 as const, kicker: 'Step 3', title: 'Items needed' },
-];
+const OCCASION_VISUALS: Record<
+  string,
+  { image: string; bgClass: 'pic-bg-cream' | 'pic-bg-marigold'; alt: string }
+> = {
+  Mehendi: {
+    image: '/assets/aistudio/image_7827e344.png',
+    bgClass: 'pic-bg-marigold',
+    alt: 'Woman in an emerald green embroidered lehenga',
+  },
+  Haldi: {
+    image: '/assets/aistudio/image_97735dc6.png',
+    bgClass: 'pic-bg-cream',
+    alt: 'Woman in a yellow embroidered haldi lehenga',
+  },
+  Sangeet: {
+    image: '/assets/aistudio/image_cb683859.png',
+    bgClass: 'pic-bg-marigold',
+    alt: 'Woman in a rani pink embroidered saree',
+  },
+  'Wedding / Pheras': {
+    image: '/assets/aistudio/image_42538123.png',
+    bgClass: 'pic-bg-cream',
+    alt: 'Woman in a red embroidered bridal lehenga',
+  },
+  Reception: {
+    image: '/assets/aistudio/image_f663e6ff.png',
+    bgClass: 'pic-bg-cream',
+    alt: 'Man in a navy bandhgala suit',
+  },
+  Cocktail: {
+    image: '/assets/aistudio/image_d6616428.png',
+    bgClass: 'pic-bg-cream',
+    alt: 'Woman in a wine sequined evening gown',
+  },
+  'Festive / Puja': {
+    image: '/assets/aistudio/image_08724c20.png',
+    bgClass: 'pic-bg-marigold',
+    alt: 'Man in an ivory and gold embroidered sherwani',
+  },
+};
+
+const CATEGORY_VISUALS: Record<CategoryKey, { image: string; pos: string; alt: string }> = {
+  outfit: {
+    image: '/assets/aistudio/image_060a2edc.png',
+    pos: 'center center',
+    alt: 'Festive accessories styling composition',
+  },
+  jewellery: {
+    image: '/assets/aistudio/image_060a2edc.png',
+    pos: '38% 82%',
+    alt: 'Gold chandbali earrings and bangles',
+  },
+  footwear: {
+    image: '/assets/aistudio/image_060a2edc.png',
+    pos: '78% 35%',
+    alt: 'Ivory and gold embroidered juttis',
+  },
+  bag: {
+    image: '/assets/aistudio/image_060a2edc.png',
+    pos: '18% 42%',
+    alt: 'Ivory and gold potli bag',
+  },
+};
+
+type QuestionId = 'occasion' | 'budget' | 'style' | 'colors' | 'items' | 'source';
 
 export function PlannerScreen({
   request,
@@ -59,9 +120,24 @@ export function PlannerScreen({
   onReset,
   onBuildLooks,
 }: PlannerScreenProps) {
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const questionOrder = useMemo<QuestionId[]>(
+    () =>
+      hasLocalShopProducts
+        ? ['occasion', 'budget', 'style', 'colors', 'items', 'source']
+        : ['occasion', 'budget', 'style', 'colors', 'items'],
+    [hasLocalShopProducts],
+  );
+
+  const [stepIdx, setStepIdx] = useState(0);
+  const [colorTab, setColorTab] = useState<'use' | 'avoid'>('use');
   const [customStyleInput, setCustomStyleInput] = useState('');
+
+  const safeIdx = Math.min(stepIdx, questionOrder.length - 1);
+  const currentQ = questionOrder[safeIdx];
+  const totalQ = questionOrder.length;
+  const progressPct = Math.round(((safeIdx + 1) / totalQ) * 100);
   const areaChoices = availableAreas.length > 0 ? availableAreas : AREAS;
+  const neededCount = CATEGORIES.filter((c) => request.itemStatus[c.key] === 'need').length;
 
   const handleAddStyle = () => {
     const val = customStyleInput.trim();
@@ -70,167 +146,106 @@ export function PlannerScreen({
     setCustomStyleInput('');
   };
 
-  const neededCount = CATEGORIES.filter((c) => request.itemStatus[c.key] === 'need').length;
+  const handleNext = () => {
+    if (safeIdx < totalQ - 1) {
+      setStepIdx(safeIdx + 1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      onBuildLooks();
+    }
+  };
+
+  const handleBack = () => {
+    if (safeIdx > 0) {
+      setStepIdx(safeIdx - 1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
 
   return (
-    <section style={{ maxWidth: 920, margin: '0 auto' }}>
-      <div className="section-head">
-        <div>
-          <h1 className="section-title">Find my look</h1>
-          <p className="section-sub">
-            Answer three quick steps. Totals never exceed your chosen budget ceiling.
-          </p>
-        </div>
-        <button type="button" className="btn btn-soft" onClick={onReset}>
-          Clear preferences
-        </button>
-      </div>
-
-      <div className="step-nav" role="tablist" aria-label="Look planner steps">
-        {PLANNER_STEPS.map((s) => (
+    <section className="q-shell" aria-label="Find my look questionnaire">
+      <div className="q-topbar">
+        <span className="q-counter tabular-nums">
+          Question {safeIdx + 1} of {totalQ}
+        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <span style={{ fontSize: 13.5, color: 'var(--ink-muted)' }}>
+            {matchingCount > 0 ? `${matchingCount} current match(es)` : 'Find my look'}
+          </span>
           <button
-            key={s.id}
             type="button"
-            role="tab"
-            aria-selected={step === s.id}
-            className={`step-btn ${step === s.id ? 'active' : ''}`}
-            onClick={() => setStep(s.id)}
+            className="btn btn-soft"
+            style={{ minHeight: 36, padding: '5px 12px', fontSize: 13 }}
+            onClick={() => {
+              setStepIdx(0);
+              onReset();
+            }}
           >
-            <span className="step-btn-kicker">{s.kicker}</span>
-            <span className="step-btn-title">{s.title}</span>
+            Reset
           </button>
-        ))}
-      </div>
-
-      <div className="brief-strip" style={{ marginBottom: 18 }}>
-        <div className="meta-line">
-          <span>
-            Occasion: <strong>{request.occasion}</strong>
-          </span>
-          <span aria-hidden="true">·</span>
-          <span className="tabular-nums">
-            Budget: <strong>{formatINR(request.budget)}</strong>
-          </span>
-          <span aria-hidden="true">·</span>
-          <span>
-            Needed: <strong>{neededCount} of 4</strong>
-          </span>
-          {request.styleWords.length > 0 && (
-            <>
-              <span aria-hidden="true">·</span>
-              <span>
-                Style: <strong>{request.styleWords.join(', ')}</strong>
-              </span>
-            </>
-          )}
-        </div>
-        <div style={{ fontSize: 13.5, color: 'var(--ink-muted)', whiteSpace: 'nowrap' }}>
-          {matchingCount > 0 ? `${matchingCount} current match(es)` : 'Ready to search'}
         </div>
       </div>
 
-      <div className="panel">
-        {step === 1 && (
+      <div
+        className="q-progress-track"
+        role="progressbar"
+        aria-valuenow={progressPct}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
+        <div className="q-progress-fill" style={{ width: `${progressPct}%` }} />
+      </div>
+
+      <div className="q-stage">
+        <div key={currentQ} className="q-step-animate">
+        {currentQ === 'occasion' && (
           <div>
-            <div className="field-head">
-              <h2 className="field-title">Occasion</h2>
-              <span className="field-hint">Required match</span>
-            </div>
-            <div className="option-group">
-              {OCCASIONS.map((occ) => (
-                <button
-                  key={occ}
-                  type="button"
-                  className={`opt-btn ${request.occasion === occ ? 'selected' : ''}`}
-                  onClick={() => onSelectOccasion(occ)}
-                >
-                  {occ}
-                </button>
-              ))}
-            </div>
-
-            {hasLocalShopProducts && (
-              <>
-                <hr className="panel-divider" />
-
-                <div className="field-head">
-                  <h2 className="field-title">Shop source &amp; area</h2>
-                  <span className="field-hint">Local shops or online sellers</span>
-                </div>
-                <div className="option-group" style={{ marginBottom: 12 }}>
+            <h1 className="q-headline">Which celebration are you dressing for?</h1>
+            <p className="q-sub">Pick one occasion to start matching your complete look.</p>
+            <div className="pic-grid">
+              {OCCASIONS.map((occ) => {
+                const vis = OCCASION_VISUALS[occ] || {
+                  image: '/assets/aistudio/image_7827e344.png',
+                  bgClass: 'pic-bg-marigold' as const,
+                  alt: occ,
+                };
+                const selected = request.occasion === occ;
+                return (
                   <button
+                    key={occ}
                     type="button"
-                    className={`opt-btn ${request.sourceFilter === 'all' ? 'selected-soft' : ''}`}
-                    onClick={() => onSelectSourceFilter('all')}
+                    aria-pressed={selected}
+                    className={`pic-card ${selected ? 'selected' : ''}`}
+                    onClick={() => onSelectOccasion(occ)}
                   >
-                    Local &amp; Online
-                  </button>
-                  <button
-                    type="button"
-                    className={`opt-btn ${request.sourceFilter === 'local_shop' ? 'selected-soft' : ''}`}
-                    onClick={() => onSelectSourceFilter('local_shop')}
-                  >
-                    Local Shops Only
-                  </button>
-                  <button
-                    type="button"
-                    className={`opt-btn ${request.sourceFilter === 'online' ? 'selected-soft' : ''}`}
-                    onClick={() => onSelectSourceFilter('online')}
-                  >
-                    Online Only
-                  </button>
-                </div>
-
-                {request.sourceFilter !== 'online' && (
-                  <>
-                    <div className="option-group">
-                      {areaChoices.map((area) => (
-                        <button
-                          key={area}
-                          type="button"
-                          className={`opt-btn ${request.area === area ? 'selected' : ''}`}
-                          onClick={() => onSelectArea(area)}
-                        >
-                          {area}
-                        </button>
-                      ))}
+                    <div className={`pic-card-media ${vis.bgClass}`}>
+                      <img src={vis.image} alt={vis.alt} />
                     </div>
-                    <label
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        marginTop: 12,
-                        fontSize: 13.5,
-                        color: 'var(--ink-muted)',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={request.deliversOnly}
-                        onChange={(e) => onToggleDeliversOnly(e.target.checked)}
-                      />
-                      Only local shops that offer delivery
-                    </label>
-                  </>
-                )}
-              </>
-            )}
-
-            <hr className="panel-divider" />
-
-            <div className="field-head">
-              <h2 className="field-title">Total budget (INR)</h2>
-              <span className="field-hint">Strict ceiling for all needed items</span>
+                    <div className="pic-card-body">
+                      <span className="pic-card-label">{occ}</span>
+                      {selected && <Check size={18} style={{ flexShrink: 0 }} />}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
-            <div className="budget-row">
-              <div className="rupee-wrap">
-                <span className="rupee-symbol">₹</span>
+          </div>
+        )}
+
+        {currentQ === 'budget' && (
+          <div>
+            <h1 className="q-headline">What is your total budget?</h1>
+            <p className="q-sub">
+              Your strict ceiling for everything you mark as needed. Shop totals never exceed this
+              amount.
+            </p>
+            <div className="q-budget-box">
+              <div className="q-budget-display">
+                <span className="q-budget-rupee">₹</span>
                 <input
                   type="number"
                   aria-label="Total budget in Indian Rupees"
-                  className="rupee-input"
+                  className="q-budget-input"
                   min={5000}
                   max={500000}
                   step={5000}
@@ -241,50 +256,70 @@ export function PlannerScreen({
                   }}
                 />
               </div>
-              <div className="option-group">
+
+              <div className="q-preset-grid">
                 {BUDGET_PRESETS.map((p) => (
                   <button
                     key={p}
                     type="button"
-                    className={`opt-btn tabular-nums ${request.budget === p ? 'selected-soft' : ''}`}
+                    className={`q-preset-btn ${request.budget === p ? 'selected' : ''}`}
                     onClick={() => onSetBudget(p)}
                   >
                     {formatINR(p)}
                   </button>
                 ))}
               </div>
+
+              <input
+                type="range"
+                aria-label="Adjust total budget slider"
+                min={15000}
+                max={300000}
+                step={5000}
+                value={Math.min(300000, Math.max(15000, request.budget))}
+                onChange={(e) => onSetBudget(Number(e.target.value))}
+              />
+              <div
+                className="tabular-nums"
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  fontSize: 13,
+                  color: 'var(--ink-muted)',
+                  marginTop: 4,
+                }}
+              >
+                <span>₹15,000</span>
+                <span>₹3,00,000</span>
+              </div>
             </div>
-            <input
-              type="range"
-              aria-label="Adjust total budget slider"
-              min={15000}
-              max={300000}
-              step={5000}
-              value={Math.min(300000, Math.max(15000, request.budget))}
-              onChange={(e) => onSetBudget(Number(e.target.value))}
-            />
           </div>
         )}
 
-        {step === 2 && (
+        {currentQ === 'style' && (
           <div>
-            <div className="field-head">
-              <h2 className="field-title">Style</h2>
-              <span className="field-hint">Optional</span>
+            <h1 className="q-headline">What mood or style feels right?</h1>
+            <p className="q-sub">
+              Optional — select as many words as you like, or add your own below.
+            </p>
+            <div className="q-style-grid">
+              {customStyleOptions.map((st) => {
+                const selected = request.styleWords.includes(st);
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    aria-pressed={selected}
+                    className={`q-style-card ${selected ? 'selected' : ''}`}
+                    onClick={() => onToggleStyleWord(st)}
+                  >
+                    <span>{st}</span>
+                    <span className="q-style-mark">{selected ? 'Selected' : 'Tap to include'}</span>
+                  </button>
+                );
+              })}
             </div>
-            <div className="option-group">
-              {customStyleOptions.map((st) => (
-                <button
-                  key={st}
-                  type="button"
-                  className={`opt-btn ${request.styleWords.includes(st) ? 'selected-soft' : ''}`}
-                  onClick={() => onToggleStyleWord(st)}
-                >
-                  {st}
-                </button>
-              ))}
-            </div>
-            <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+            <div style={{ display: 'flex', gap: 10, marginTop: 18 }}>
               <input
                 type="text"
                 className="text-input"
@@ -302,99 +337,138 @@ export function PlannerScreen({
                 Add
               </button>
             </div>
+          </div>
+        )}
 
-            <hr className="panel-divider" />
+        {currentQ === 'colors' && (
+          <div>
+            <h1 className="q-headline">Which colours speak to you?</h1>
+            <p className="q-sub">
+              Choose shades you want to wear, or switch to exclude colours you never want shown.
+            </p>
 
-            <div className="field-head">
-              <h2 className="field-title">Colours to use</h2>
-              <span className="field-hint">Preferred shades</span>
+            <div className="subtabs" role="tablist" aria-label="Colour preference mode">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={colorTab === 'use'}
+                className={`subtab-btn ${colorTab === 'use' ? 'active' : ''}`}
+                onClick={() => setColorTab('use')}
+              >
+                Colours to use {request.useColors.length > 0 ? `(${request.useColors.length})` : ''}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={colorTab === 'avoid'}
+                className={`subtab-btn ${colorTab === 'avoid' ? 'active' : ''}`}
+                style={
+                  colorTab === 'avoid'
+                    ? { background: 'var(--danger)', borderColor: 'var(--danger)' }
+                    : undefined
+                }
+                onClick={() => setColorTab('avoid')}
+              >
+                Colours to avoid{' '}
+                {request.avoidColors.length > 0 ? `(${request.avoidColors.length})` : ''}
+              </button>
             </div>
-            <div className="option-group">
-              {COLOR_PALETTE.map((c) => (
-                <button
-                  key={c.name}
-                  type="button"
-                  className={`opt-btn ${request.useColors.includes(c.name) ? 'selected-soft' : ''}`}
-                  onClick={() => onToggleColor('use', c.name)}
-                >
-                  <span className="swatch" style={{ background: c.hex }} />
-                  {c.name}
-                </button>
-              ))}
-            </div>
 
-            <hr className="panel-divider" />
-
-            <div className="field-head">
-              <h2 className="field-title">Colours to avoid</h2>
-              <span className="field-hint">Strictly excluded</span>
-            </div>
-            <div className="option-group">
-              {COLOR_PALETTE.map((c) => (
-                <button
-                  key={c.name}
-                  type="button"
-                  className={`opt-btn ${request.avoidColors.includes(c.name) ? 'avoid-selected' : ''}`}
-                  onClick={() => onToggleColor('avoid', c.name)}
-                >
-                  <span className="swatch" style={{ background: c.hex }} />
-                  {c.name}
-                </button>
-              ))}
+            <div className="q-color-grid">
+              {COLOR_PALETTE.map((c) => {
+                const isUse = request.useColors.includes(c.name);
+                const isAvoid = request.avoidColors.includes(c.name);
+                const activeClass =
+                  colorTab === 'use'
+                    ? isUse
+                      ? 'selected-use'
+                      : ''
+                    : isAvoid
+                      ? 'selected-avoid'
+                      : '';
+                return (
+                  <button
+                    key={c.name}
+                    type="button"
+                    aria-pressed={colorTab === 'use' ? isUse : isAvoid}
+                    className={`q-color-card ${activeClass}`}
+                    onClick={() => onToggleColor(colorTab, c.name)}
+                  >
+                    <div className="q-color-block" style={{ background: c.hex }} />
+                    <div className="q-color-name">{c.name}</div>
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
 
-        {step === 3 && (
+        {currentQ === 'items' && (
           <div>
-            <div className="field-head">
-              <h2 className="field-title">Items needed &amp; already owned</h2>
-              <span className="field-hint">Only “Need” counts in total</span>
-            </div>
-            <div className="need-list">
+            <h1 className="q-headline">Which pieces do you still need?</h1>
+            <p className="q-sub">Only items marked “Need” count in your budget.</p>
+            <div className="q-items-grid">
               {CATEGORIES.map((cat) => {
                 const status = request.itemStatus[cat.key];
+                const vis = CATEGORY_VISUALS[cat.key];
                 return (
-                  <div key={cat.key} className="need-row">
-                    <div>
-                      <div style={{ fontWeight: 600, fontSize: 15 }}>{cat.label}</div>
-                      <div style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
-                        {status === 'need'
-                          ? 'Included from matching sellers'
-                          : status === 'owned'
-                            ? 'Marked already owned · excluded'
-                            : 'Skipped for this look'}
-                      </div>
+                  <div key={cat.key} className="q-item-card">
+                    <div className="q-item-card-top">
+                      <img
+                        src={vis.image}
+                        alt={vis.alt}
+                        style={{ objectPosition: vis.pos }}
+                      />
                     </div>
-                    <div className="segmented" role="group" aria-label={`${cat.label} preference`}>
-                      <button
-                        type="button"
-                        className={`seg-btn ${status === 'need' ? 'active-need' : ''}`}
-                        onClick={() => onSetItemStatus(cat.key, 'need')}
-                      >
-                        Need
-                      </button>
-                      <button
-                        type="button"
-                        className={`seg-btn ${status === 'owned' ? 'active-owned' : ''}`}
-                        onClick={() => onSetItemStatus(cat.key, 'owned')}
-                      >
-                        Own
-                      </button>
-                      <button
-                        type="button"
-                        className={`seg-btn ${status === 'skip' ? 'active-skip' : ''}`}
-                        onClick={() => onSetItemStatus(cat.key, 'skip')}
-                      >
-                        Skip
-                      </button>
+                    <div className="q-item-card-body">
+                      <div>
+                        <div
+                          style={{
+                            fontWeight: 700,
+                            fontSize: 20,
+                            lineHeight: 1.15,
+                          }}
+                        >
+                          {cat.label}
+                        </div>
+                        <div style={{ fontSize: 13.5, color: 'var(--ink-muted)' }}>
+                          {status === 'need'
+                            ? 'Included in matched looks'
+                            : status === 'owned'
+                              ? 'Already owned · excluded'
+                              : 'Skipped for this look'}
+                        </div>
+                      </div>
+                      <div className="segmented" role="group" aria-label={`${cat.label} preference`}>
+                        <button
+                          type="button"
+                          className={`seg-btn ${status === 'need' ? 'active-need' : ''}`}
+                          onClick={() => onSetItemStatus(cat.key, 'need')}
+                        >
+                          Need
+                        </button>
+                        <button
+                          type="button"
+                          className={`seg-btn ${status === 'owned' ? 'active-owned' : ''}`}
+                          onClick={() => onSetItemStatus(cat.key, 'owned')}
+                        >
+                          Own
+                        </button>
+                        <button
+                          type="button"
+                          className={`seg-btn ${status === 'skip' ? 'active-skip' : ''}`}
+                          onClick={() => onSetItemStatus(cat.key, 'skip')}
+                        >
+                          Skip
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );
               })}
             </div>
 
-            <div style={{ marginTop: 14 }}>
+            <div style={{ marginTop: 18 }}>
               <input
                 type="text"
                 className="text-input"
@@ -406,47 +480,114 @@ export function PlannerScreen({
           </div>
         )}
 
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: 12,
-            flexWrap: 'wrap',
-            marginTop: 24,
-            paddingTop: 18,
-            borderTop: '1px solid var(--border)',
-          }}
-        >
+        {currentQ === 'source' && hasLocalShopProducts && (
           <div>
-            {step > 1 ? (
-              <button
-                type="button"
-                className="btn btn-outline"
-                onClick={() => setStep((prev) => (prev === 3 ? 2 : 1))}
-              >
-                Back
-              </button>
-            ) : (
-              <span style={{ fontSize: 13, color: 'var(--ink-muted)' }}>Step 1 of 3</span>
+            <h1 className="q-headline">Where should we look?</h1>
+            <p className="q-sub">Search local shops, online sellers, or both together.</p>
+            <div className="q-style-grid" style={{ marginBottom: 22 }}>
+              {(
+                [
+                  ['all', 'Local & Online', 'Best mix of boutiques and curated links'],
+                  ['local_shop', 'Local Shops Only', 'Approved neighbourhood boutiques'],
+                  ['online', 'Online Only', 'Curated online & affiliate picks'],
+                ] as [SourceFilterKey, string, string][]
+              ).map(([key, label, hint]) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={request.sourceFilter === key}
+                  className={`q-style-card ${request.sourceFilter === key ? 'selected' : ''}`}
+                  onClick={() => onSelectSourceFilter(key)}
+                >
+                  <span>{label}</span>
+                  <span className="q-style-mark">{hint}</span>
+                </button>
+              ))}
+            </div>
+
+            {request.sourceFilter !== 'online' && (
+              <div className="panel">
+                <div className="field-head">
+                  <h2 className="field-title">Mumbai area</h2>
+                  <span className="field-hint">Choose one or search all areas</span>
+                </div>
+                <div className="option-group">
+                  {areaChoices.map((area) => (
+                    <button
+                      key={area}
+                      type="button"
+                      className={`opt-btn ${request.area === area ? 'selected' : ''}`}
+                      onClick={() => onSelectArea(area)}
+                    >
+                      {area}
+                    </button>
+                  ))}
+                </div>
+                <label
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    marginTop: 16,
+                    fontSize: 14.5,
+                    color: 'var(--ink-muted)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={request.deliversOnly}
+                    onChange={(e) => onToggleDeliversOnly(e.target.checked)}
+                  />
+                  Only local shops that offer delivery
+                </label>
+              </div>
             )}
           </div>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            {step < 3 ? (
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => setStep((prev) => (prev === 1 ? 2 : 3))}
-              >
-                Next step
-              </button>
-            ) : (
-              <button type="button" className="btn btn-primary" onClick={onBuildLooks}>
-                See my looks
-              </button>
-            )}
-          </div>
+        )}
         </div>
+      </div>
+
+      <div className="q-recap">
+        <span>
+          Occasion: <strong>{request.occasion}</strong>
+        </span>
+        <span aria-hidden="true">·</span>
+        <span className="tabular-nums">
+          Budget: <strong>{formatINR(request.budget)}</strong>
+        </span>
+        <span aria-hidden="true">·</span>
+        <span>
+          Needed: <strong>{neededCount} of 4</strong>
+        </span>
+        {request.styleWords.length > 0 && (
+          <>
+            <span aria-hidden="true">·</span>
+            <span>
+              Style: <strong>{request.styleWords.join(', ')}</strong>
+            </span>
+          </>
+        )}
+      </div>
+
+      <div className="q-nav-bar">
+        <div>
+          {safeIdx > 0 ? (
+            <button type="button" className="btn btn-outline" onClick={handleBack}>
+              <ArrowLeft size={16} />
+              <span>Back</span>
+            </button>
+          ) : (
+            <span style={{ fontSize: 13.5, color: 'var(--ink-muted)' }}>
+              Take it one choice at a time
+            </span>
+          )}
+        </div>
+
+        <button type="button" className="btn btn-primary" onClick={handleNext}>
+          <span>{safeIdx < totalQ - 1 ? 'Next question' : 'See my looks'}</span>
+          <ArrowRight size={16} />
+        </button>
       </div>
     </section>
   );

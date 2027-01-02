@@ -587,7 +587,7 @@ export function ShopkeeperScreen({
               style={{
                 marginBottom: 18,
                 background: 'var(--gold-soft)',
-                color: '#5c4313',
+                color: 'var(--gold)',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
@@ -1121,7 +1121,7 @@ export function ShopkeeperScreen({
                     style={{
                       marginBottom: 14,
                       background: 'var(--gold-soft)',
-                      color: '#5c4313',
+                      color: 'var(--gold)',
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
@@ -1186,7 +1186,7 @@ export function ShopkeeperScreen({
                         key={p.id}
                         style={{
                           border: '1px solid var(--border)',
-                          borderRadius: 12,
+                          borderRadius: 4,
                           padding: 12,
                           display: 'flex',
                           flexDirection: 'column',
@@ -1319,7 +1319,7 @@ export function ShopkeeperScreen({
                       key={r.id}
                       style={{
                         border: '1px solid var(--border)',
-                        borderRadius: 12,
+                        borderRadius: 4,
                         padding: 14,
                         display: 'flex',
                         flexDirection: 'column',
@@ -1505,7 +1505,7 @@ export function ShopkeeperScreen({
                       style={{
                         marginBottom: 14,
                         background: 'var(--gold-soft)',
-                        color: '#5c4313',
+                        color: 'var(--gold)',
                         fontSize: 13.5,
                       }}
                     >
@@ -1540,7 +1540,7 @@ export function ShopkeeperScreen({
                           style={{
                             marginBottom: 14,
                             background: 'var(--gold-soft)',
-                            color: '#5c4313',
+                            color: 'var(--gold)',
                             fontSize: 13.5,
                           }}
                         >
@@ -1562,9 +1562,9 @@ export function ShopkeeperScreen({
                       >
                         <div
                           style={{
-                            background: '#fcfaf7',
+                            background: 'var(--bg)',
                             border: '1px solid var(--border)',
-                            borderRadius: 10,
+                            borderRadius: 4,
                             padding: 12,
                           }}
                         >
@@ -1575,9 +1575,9 @@ export function ShopkeeperScreen({
                         </div>
                         <div
                           style={{
-                            background: '#fcfaf7',
+                            background: 'var(--bg)',
                             border: '1px solid var(--border)',
-                            borderRadius: 10,
+                            borderRadius: 4,
                             padding: 12,
                           }}
                         >
@@ -1590,9 +1590,9 @@ export function ShopkeeperScreen({
                         </div>
                         <div
                           style={{
-                            background: '#fcfaf7',
+                            background: 'var(--bg)',
                             border: '1px solid var(--border)',
-                            borderRadius: 10,
+                            borderRadius: 4,
                             padding: 12,
                           }}
                         >
@@ -1603,9 +1603,9 @@ export function ShopkeeperScreen({
                         </div>
                         <div
                           style={{
-                            background: '#fcfaf7',
+                            background: 'var(--bg)',
                             border: '1px solid var(--border)',
-                            borderRadius: 10,
+                            borderRadius: 4,
                             padding: 12,
                           }}
                         >
@@ -1636,9 +1636,9 @@ export function ShopkeeperScreen({
                         <div
                           style={{
                             border: '1px solid var(--border)',
-                            borderRadius: 12,
+                            borderRadius: 4,
                             padding: 12,
-                            background: '#fcfaf7',
+                            background: 'var(--bg)',
                             marginBottom: 16,
                             fontSize: 13,
                             display: 'grid',
@@ -1655,7 +1655,7 @@ export function ShopkeeperScreen({
                             </div>
                           )}
                           {billing.pendingReplacementSubscriptionId && (
-                            <div style={{ color: '#5c4313' }}>
+                            <div style={{ color: 'var(--gold)' }}>
                               Pending immediate payment subscription:{' '}
                               <code>{billing.pendingReplacementSubscriptionId}</code> — awaiting
                               verified Razorpay webhook confirmation.
@@ -1672,7 +1672,7 @@ export function ShopkeeperScreen({
                       {isPlanPickerVisible && (
                         <div style={{ marginBottom: 20 }}>
                           <div style={{ marginBottom: 12 }}>
-                            <h4 style={{ margin: '0 0 4px', fontSize: 17, fontFamily: 'var(--font-serif)' }}>
+                            <h4 style={{ margin: '0 0 4px', fontSize: 18, fontFamily: 'var(--font-serif)', fontWeight: 400 }}>
                               Choose your plan
                             </h4>
                             <p style={{ margin: 0, fontSize: 13, color: 'var(--ink-muted)' }}>
@@ -1687,7 +1687,7 @@ export function ShopkeeperScreen({
                               className="notice-line"
                               style={{
                                 marginBottom: 12,
-                                background: '#fcfaf7',
+                                background: 'var(--bg)',
                                 color: 'var(--ink-muted)',
                                 fontSize: 13,
                               }}
@@ -1713,9 +1713,9 @@ export function ShopkeeperScreen({
                                 border: billing.trialEligible
                                   ? '1.5px solid var(--brand)'
                                   : '1px solid var(--border)',
-                                borderRadius: 14,
+                                borderRadius: 4,
                                 padding: 18,
-                                background: '#fff',
+                                background: 'var(--surface)',
                                 display: 'flex',
                                 flexDirection: 'column',
                                 gap: 12,
@@ -1739,8 +1739,8 @@ export function ShopkeeperScreen({
                                     borderRadius: 999,
                                     background: billing.trialEligible
                                       ? 'var(--gold-soft)'
-                                      : '#eee9e1',
-                                    color: billing.trialEligible ? '#5c4313' : 'var(--ink-muted)',
+                                      : 'var(--surface-alt)',
+                                    color: billing.trialEligible ? 'var(--gold)' : 'var(--ink-muted)',
                                   }}
                                 >
                                   {billing.trialEligible ? '1 trial per shop' : 'Trial already used'}
@@ -1772,8 +1772,8 @@ export function ShopkeeperScreen({
                                   fontSize: 12.5,
                                   color: 'var(--ink-muted)',
                                   lineHeight: 1.5,
-                                  background: '#fcfaf7',
-                                  borderRadius: 10,
+                                  background: 'var(--bg)',
+                                  borderRadius: 4,
                                   padding: 10,
                                   border: '1px solid var(--border)',
                                 }}
@@ -1844,9 +1844,9 @@ export function ShopkeeperScreen({
                             <div
                               style={{
                                 border: '1.5px solid var(--border)',
-                                borderRadius: 14,
+                                borderRadius: 4,
                                 padding: 18,
-                                background: '#fff',
+                                background: 'var(--surface)',
                                 display: 'flex',
                                 flexDirection: 'column',
                                 gap: 12,
@@ -1897,8 +1897,8 @@ export function ShopkeeperScreen({
                                   fontSize: 12.5,
                                   color: 'var(--ink-muted)',
                                   lineHeight: 1.5,
-                                  background: '#fcfaf7',
-                                  borderRadius: 10,
+                                  background: 'var(--bg)',
+                                  borderRadius: 4,
                                   padding: 10,
                                   border: '1px solid var(--border)',
                                 }}
@@ -1962,9 +1962,9 @@ export function ShopkeeperScreen({
                         <div
                           style={{
                             border: '1.5px solid var(--brand)',
-                            borderRadius: 14,
+                            borderRadius: 4,
                             padding: 16,
-                            background: '#fcfaf7',
+                            background: 'var(--bg)',
                             marginBottom: 16,
                             display: 'grid',
                             gap: 10,
@@ -2119,7 +2119,7 @@ export function ShopkeeperScreen({
                         key={pay.id}
                         style={{
                           border: '1px solid var(--border)',
-                          borderRadius: 12,
+                          borderRadius: 4,
                           padding: 14,
                           display: 'flex',
                           justifyContent: 'space-between',

@@ -319,7 +319,7 @@ export async function openRazorpaySubscriptionCheckout(params: {
       mode: 'test',
     },
     theme: {
-      color: '#63192b',
+      color: '#17130d',
     },
     handler: () => {
       // Never mark paid/active from the client handler; wait for verified webhook.

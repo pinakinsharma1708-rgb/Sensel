@@ -242,7 +242,7 @@ export function CatalogScreen({
                       margin: '2px 0',
                       fontSize: 17,
                       fontFamily: 'var(--font-sans)',
-                      fontWeight: 600,
+                      fontWeight: 700,
                     }}
                   >
                     {item.name}

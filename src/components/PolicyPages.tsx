@@ -42,7 +42,7 @@ export function PolicyPages({ page, onNavigate, onBackHome }: PolicyPagesProps) 
 
       <div
         className="notice-line"
-        style={{ marginBottom: 20, background: 'var(--gold-soft)', color: '#5c4313' }}
+        style={{ marginBottom: 20, background: 'var(--marigold-soft)', color: 'var(--ink)', borderColor: 'var(--marigold-line)' }}
       >
         <span>
           <strong>DRAFT — NOT FINAL LEGAL ADVICE.</strong> Please replace placeholders like{' '}
@@ -252,9 +252,9 @@ export function PolicyPages({ page, onNavigate, onBackHome }: PolicyPagesProps) 
             >
               <div
                 style={{
-                  background: '#fcfaf7',
+                  background: 'var(--bg)',
                   border: '1px solid var(--border)',
-                  borderRadius: 10,
+                  borderRadius: 4,
                   padding: 14,
                 }}
               >
@@ -263,9 +263,9 @@ export function PolicyPages({ page, onNavigate, onBackHome }: PolicyPagesProps) 
               </div>
               <div
                 style={{
-                  background: '#fcfaf7',
+                  background: 'var(--bg)',
                   border: '1px solid var(--border)',
-                  borderRadius: 10,
+                  borderRadius: 4,
                   padding: 14,
                 }}
               >
@@ -274,9 +274,9 @@ export function PolicyPages({ page, onNavigate, onBackHome }: PolicyPagesProps) 
               </div>
               <div
                 style={{
-                  background: '#fcfaf7',
+                  background: 'var(--bg)',
                   border: '1px solid var(--border)',
-                  borderRadius: 10,
+                  borderRadius: 4,
                   padding: 14,
                 }}
               >
@@ -287,9 +287,9 @@ export function PolicyPages({ page, onNavigate, onBackHome }: PolicyPagesProps) 
               </div>
               <div
                 style={{
-                  background: '#fcfaf7',
+                  background: 'var(--bg)',
                   border: '1px solid var(--border)',
-                  borderRadius: 10,
+                  borderRadius: 4,
                   padding: 14,
                 }}
               >

@@ -1,5 +1,5 @@
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { Menu } from 'lucide-react';
+import { Bookmark, Menu } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AdminScreen } from './components/AdminScreen';
 import { CatalogScreen } from './components/CatalogScreen';
@@ -21,6 +21,7 @@ import {
 import { RefineModal } from './components/ShopperModals';
 import { SideNavDrawer } from './components/SideNavDrawer';
 import { WhereToBuyScreen } from './components/WhereToBuyScreen';
+import { ZariScrollRail } from './components/ZariScrollRail';
 import {
   ALL_AREAS_LABEL,
   AREAS,
@@ -152,6 +153,7 @@ function MarketplaceApp() {
   const [hasAnyShop, setHasAnyShop] = useState(false);
   const [hasApprovedShop, setHasApprovedShop] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [headerScrolled, setHeaderScrolled] = useState(false);
   const [shopkeeperTab, setShopkeeperTab] = useState<ShopkeeperTab>('overview');
   const [adminTab, setAdminTab] = useState<AdminTab>('overview');
   const roleCheckSeqRef = useRef(0);
@@ -291,6 +293,13 @@ function MarketplaceApp() {
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, [roleChecked, serverRole]);
+
+  useEffect(() => {
+    const onScroll = () => setHeaderScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   useEffect(() => {
     try {
@@ -620,7 +629,11 @@ function MarketplaceApp() {
 
   return (
     <div>
-      <header className="topbar">
+      <header
+        className={`topbar ${activeView === 'home' ? 'topbar-home' : ''} ${
+          activeView === 'home' && headerScrolled ? 'scrolled' : ''
+        }`}
+      >
         <div className="topbar-inner">
           <div className="header-left">
             <button
@@ -632,6 +645,34 @@ function MarketplaceApp() {
             >
               <Menu size={20} />
             </button>
+            <nav className="nav-links" aria-label="Primary navigation">
+              <button
+                type="button"
+                className={`nav-link ${activeView === 'plan' || activeView === 'looks' || activeView === 'buy' ? 'active' : ''}`}
+                onClick={() => goToView('plan')}
+              >
+                Find my look
+              </button>
+              <button
+                type="button"
+                className={`nav-link ${activeView === 'catalog' ? 'active' : ''}`}
+                onClick={() => goToView('catalog')}
+              >
+                Catalog
+              </button>
+              {activeSellers.length > 0 && (
+                <button
+                  type="button"
+                  className={`nav-link ${activeView === 'sellers' ? 'active' : ''}`}
+                  onClick={() => goToView('sellers')}
+                >
+                  Shops
+                </button>
+              )}
+            </nav>
+          </div>
+
+          <div className="header-center">
             <button
               type="button"
               className="brand-wordmark"
@@ -641,97 +682,52 @@ function MarketplaceApp() {
             </button>
           </div>
 
-          <nav className="nav-links" aria-label="Primary navigation">
-            <button
-              type="button"
-              className={`nav-link ${activeView === 'home' ? 'active' : ''}`}
-              onClick={() => goToView('home')}
-            >
-              Home
-            </button>
-            <button
-              type="button"
-              className={`nav-link ${activeView === 'plan' || activeView === 'looks' || activeView === 'buy' ? 'active' : ''}`}
-              onClick={() => goToView('plan')}
-            >
-              Find my look
-            </button>
-            <button
-              type="button"
-              className={`nav-link ${activeView === 'catalog' ? 'active' : ''}`}
-              onClick={() => goToView('catalog')}
-            >
-              Catalog
-            </button>
-            {activeSellers.length > 0 && (
-              <button
-                type="button"
-                className={`nav-link ${activeView === 'sellers' ? 'active' : ''}`}
-                onClick={() => goToView('sellers')}
-              >
-                Shops
-              </button>
-            )}
-          </nav>
-
           <div className="header-actions">
             <button
               type="button"
-              className="btn btn-enrol"
-              style={{ minHeight: 40, padding: '8px 13px', fontSize: 13 }}
-              onClick={() => goToView('sell')}
-            >
-              <span className="enrol-label-full">Sell on SENSEL: enrol your shop</span>
-              <span className="enrol-label-short">Sell on SENSEL</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary header-saved-btn"
-              style={{ minHeight: 40, padding: '8px 14px', fontSize: 13.5 }}
+              className={`header-util-btn ${activeView === 'saved' ? 'active' : ''}`}
+              aria-label={savedLooks.length > 0 ? `Saved (${savedLooks.length})` : 'Saved'}
               onClick={() => goToView('saved')}
             >
-              {savedLooks.length > 0 ? `Saved (${savedLooks.length})` : 'Saved'}
+              <Bookmark size={17} />
+              <span className="header-saved-text">Saved</span>
+              {savedLooks.length > 0 && (
+                <span className="header-util-count">{savedLooks.length}</span>
+              )}
             </button>
-            {authReady && !currentUser && (
+            {authReady && (
               <button
                 type="button"
-                className="btn btn-soft"
-                style={{ minHeight: 40, padding: '8px 13px', fontSize: 13.5 }}
+                className="header-account-btn"
                 onClick={() => {
-                  void signInWithGoogle().catch(() => {
-                    // user closed popup or sign-in cancelled
-                  });
+                  if (currentUser) {
+                    setDrawerOpen(true);
+                  } else {
+                    void signInWithGoogle().catch(() => {
+                      // user closed popup or sign-in cancelled
+                    });
+                  }
                 }}
               >
-                Sign in
-              </button>
-            )}
-            {authReady && currentUser && (
-              <button
-                type="button"
-                className="btn btn-soft"
-                style={{ minHeight: 40, padding: '8px 13px', fontSize: 13.5 }}
-                onClick={() => {
-                  void signOutUser().then(() => {
-                    redirectHomeSilently();
-                    setActiveView('home');
-                  });
-                }}
-              >
-                Sign out
+                {currentUser ? 'Account' : 'Account'}
               </button>
             )}
           </div>
         </div>
       </header>
 
-      <main className="market-container">
+      <main className={activeView === 'home' ? 'market-container-home' : 'market-container'}>
         {activeView === 'home' && (
           <HomeScreen
             productCount={activeProducts.length}
             shopCount={activeSellers.length}
             catalogLoaded={catalogLoaded}
             onFindLook={() => goToView('plan')}
+            onSelectOccasion={(occasion) => {
+              setRequest((prev) => ({ ...prev, occasion }));
+              setSignals(createEmptySignals());
+              goToView('plan');
+            }}
             onOpenCatalog={() => goToView('catalog')}
             onOpenShops={() => goToView('sellers')}
             onOpenSell={() => goToView('sell')}
@@ -977,6 +973,9 @@ function MarketplaceApp() {
         <div style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginTop: 4 }}>
           As an Amazon Associate I earn from qualifying purchases.
         </div>
+        <div style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 3 }}>
+          Mood images are AI-generated, not products.
+        </div>
         <div
           style={{
             display: 'flex',
@@ -1015,6 +1014,8 @@ function MarketplaceApp() {
           ))}
         </div>
       </footer>
+
+      <ZariScrollRail />
 
       <SideNavDrawer
         open={drawerOpen}

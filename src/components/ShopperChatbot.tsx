@@ -1,4 +1,4 @@
-import { MessageCircle, Send, Sparkles, X } from 'lucide-react';
+import { Send, Sparkles, X } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import { formatINR } from '../lib/rulesEngine';
 import type { CategoryKey, ItemNeedStatus, ShopperRequest } from '../types';
@@ -151,8 +151,18 @@ export function ShopperChatbot({
         aria-label="Open shopper help chat"
         onClick={() => setOpen(true)}
       >
-        <MessageCircle size={19} />
-        <span>Help chat</span>
+        <svg
+          width="26"
+          height="26"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.9"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M4 5.5h16v10.5H10l-4.5 3.5V16H4z" />
+        </svg>
       </button>
     );
   }
@@ -180,12 +190,12 @@ export function ShopperChatbot({
           aria-label="Close help chat"
           onClick={() => setOpen(false)}
           style={{
-            background: 'rgba(255,255,255,0.16)',
-            border: 'none',
-            color: '#fff',
+            background: 'var(--surface-alt)',
+            border: '1px solid var(--border)',
+            color: 'var(--ink)',
             width: 34,
             height: 34,
-            borderRadius: 10,
+            borderRadius: 999,
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',

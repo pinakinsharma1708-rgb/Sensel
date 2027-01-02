@@ -58,8 +58,8 @@ export function getItemVisualSrc(
     'Champagne Gold',
     'Sage Mint',
   ].includes(item.color);
-  const stroke = isLight ? '#7a5b24' : '#f5dca0';
-  const bg = isLight ? '#f4efe7' : '#f7f2ec';
+  const stroke = isLight ? '#e3b23c' : '#f6eedc';
+  const bg = '#261f16';
 
   let shape = '';
   if (item.category === 'outfit') {
@@ -74,7 +74,7 @@ export function getItemVisualSrc(
     shape = `<path d="M48 26 Q60 16 72 26" fill="none" stroke="${stroke}" stroke-width="2.5"/><path d="M50 44 C30 58 32 94 60 94 C88 94 90 58 70 44 Z" fill="${hex}" stroke="${stroke}" stroke-width="1.8"/>`;
   }
 
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="${bg}"/><circle cx="60" cy="60" r="46" fill="#fff" opacity="0.58"/>${shape}</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="${bg}"/><circle cx="60" cy="60" r="46" fill="#e3b23c" opacity="0.1"/>${shape}</svg>`;
   return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
 }
 

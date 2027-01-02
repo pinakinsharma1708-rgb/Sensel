@@ -617,7 +617,7 @@ export function ShopkeeperBulkUpload({
             className="notice-line"
             style={{
               background: 'var(--gold-soft)',
-              color: '#5c4313',
+              color: 'var(--gold)',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
@@ -687,7 +687,7 @@ export function ShopkeeperBulkUpload({
                       width: 84,
                       height: 84,
                       objectFit: 'cover',
-                      borderRadius: 10,
+                      borderRadius: 4,
                       border: '1px solid var(--border)',
                       flexShrink: 0,
                       background: 'var(--surface-alt)',

@@ -131,7 +131,7 @@ export const MyRequestsScreen: React.FC<MyRequestsScreenProps> = ({
       ) : (
         <>
           {error && (
-            <div className="panel" style={{ marginBottom: 16, borderColor: '#d99aa0' }} role="alert">
+            <div className="panel" style={{ marginBottom: 16, borderColor: 'var(--danger)' }} role="alert">
               <div style={{ color: 'var(--danger)', fontSize: 13.5 }}>{error}</div>
             </div>
           )}
@@ -179,8 +179,8 @@ export const MyRequestsScreen: React.FC<MyRequestsScreenProps> = ({
                           style={{
                             margin: 0,
                             fontFamily: 'var(--font-serif)',
-                            fontSize: 23,
-                            fontWeight: 600,
+                            fontSize: 22,
+                            fontWeight: 400,
                           }}
                         >
                           {req.productName}
@@ -190,15 +190,15 @@ export const MyRequestsScreen: React.FC<MyRequestsScreenProps> = ({
                         </div>
                       </div>
                       <div style={{ textAlign: 'right' }}>
-                        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--brand)' }}>
+                        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--brand)' }}>
                           {STATUS_LABELS[req.status] || req.status}
                         </div>
                         <div
                           className="tabular-nums"
                           style={{
                             fontFamily: 'var(--font-serif)',
-                            fontSize: 22,
-                            fontWeight: 700,
+                            fontSize: 21,
+                            fontWeight: 400,
                           }}
                         >
                           {formatINR(req.productPrice)}

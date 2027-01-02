@@ -250,7 +250,7 @@ export function WhereToBuyScreen({
               style={{
                 padding: '18px 22px',
                 borderBottom: '1px solid var(--border)',
-                background: '#fcfaf7',
+                background: 'var(--bg)',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
@@ -322,7 +322,7 @@ export function WhereToBuyScreen({
                       gap: 16,
                       alignItems: 'center',
                       padding: '16px 0',
-                      borderBottom: '1px solid #f0e9e0',
+                      borderBottom: '1px solid var(--border)',
                     }}
                   >
                     <div className="item-thumb" style={{ width: 68, height: 68 }}>

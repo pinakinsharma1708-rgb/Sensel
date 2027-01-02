@@ -72,8 +72,8 @@ export const SavedScreen: React.FC<SavedScreenProps> = ({
                       style={{
                         margin: 0,
                         fontFamily: 'var(--font-serif)',
-                        fontSize: 24,
-                        fontWeight: 600,
+                        fontSize: 23,
+                        fontWeight: 400,
                       }}
                     >
                       {look.title}
@@ -89,7 +89,7 @@ export const SavedScreen: React.FC<SavedScreenProps> = ({
                     style={{
                       fontFamily: 'var(--font-serif)',
                       fontSize: look.hasAffiliateItems ? 18 : 24,
-                      fontWeight: 700,
+                      fontWeight: 400,
                       color: 'var(--brand)',
                     }}
                   >

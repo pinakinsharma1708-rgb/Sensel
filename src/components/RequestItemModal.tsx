@@ -160,9 +160,9 @@ export function RequestItemModal({
 
         <div
           style={{
-            background: '#fcfaf7',
+            background: 'var(--bg)',
             border: '1px solid var(--border)',
-            borderRadius: 12,
+            borderRadius: 4,
             padding: 14,
             marginBottom: 16,
           }}
@@ -311,9 +311,9 @@ export function RequestItemModal({
                 fontSize: 13,
                 color: 'var(--ink)',
                 cursor: 'pointer',
-                background: '#fcfaf7',
+                background: 'var(--bg)',
                 border: '1px solid var(--border)',
-                borderRadius: 10,
+                borderRadius: 4,
                 padding: 12,
               }}
             >

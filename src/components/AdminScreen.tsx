@@ -676,7 +676,7 @@ export function AdminScreen({
             className="panel"
             style={{
               padding: 18,
-              background: '#fcfaf7',
+              background: 'var(--bg)',
             }}
           >
             <div
@@ -761,7 +761,7 @@ export function AdminScreen({
           </div>
 
           {(sampleFlaggedShops.length > 0 || sampleFlaggedProducts.length > 0) && (
-            <div className="panel" style={{ borderColor: '#dfc99b', background: '#fffcf5' }}>
+            <div className="panel" style={{ borderColor: 'var(--marigold-line)', background: 'var(--marigold-soft)' }}>
               <h3 style={{ margin: '0 0 6px', fontSize: 20, fontWeight: 600 }}>
                 Flagged sample records (read-only)
               </h3>
@@ -1256,7 +1256,7 @@ export function AdminScreen({
                       key={p.id}
                       style={{
                         border: '1px solid var(--border)',
-                        borderRadius: 12,
+                        borderRadius: 4,
                         padding: 12,
                         display: 'flex',
                         flexDirection: 'column',
@@ -1450,7 +1450,7 @@ export function AdminScreen({
                       </thead>
                       <tbody>
                         {parsedRows.map((row) => (
-                          <tr key={row.rowNumber} style={{ borderBottom: '1px solid #f0e9e0' }}>
+                          <tr key={row.rowNumber} style={{ borderBottom: '1px solid var(--border)' }}>
                             <td style={{ padding: '8px 6px' }}>{row.rowNumber}</td>
                             <td style={{ padding: '8px 6px' }}>{row.rawName}</td>
                             <td style={{ padding: '8px 6px' }}>
@@ -1726,7 +1726,7 @@ export function AdminScreen({
                     key={s.id}
                     style={{
                       border: '1px solid var(--border)',
-                      borderRadius: 12,
+                      borderRadius: 4,
                       padding: 12,
                       display: 'flex',
                       flexDirection: 'column',
@@ -1893,7 +1893,7 @@ export function AdminScreen({
                       key={r.id}
                       style={{
                         border: '1px solid var(--border)',
-                        borderRadius: 12,
+                        borderRadius: 4,
                         padding: 16,
                         display: 'flex',
                         flexDirection: 'column',
@@ -1941,8 +1941,8 @@ export function AdminScreen({
 
                       <div
                         style={{
-                          background: '#fcfaf7',
-                          border: '1px solid #f0e9e0',
+                          background: 'var(--bg)',
+                          border: '1px solid var(--border)',
                           borderRadius: 8,
                           padding: '10px 12px',
                           fontSize: 13.5,
@@ -2385,7 +2385,7 @@ export function AdminScreen({
                     key={pay.id}
                     style={{
                       border: '1px solid var(--border)',
-                      borderRadius: 12,
+                      borderRadius: 4,
                       padding: 12,
                       display: 'flex',
                       flexDirection: 'column',

@@ -80,8 +80,8 @@ export function SellOnSenselScreen({
                 style={{
                   margin: '0 0 4px',
                   fontFamily: 'var(--font-serif)',
-                  fontSize: 23,
-                  fontWeight: 600,
+                  fontSize: 22,
+                  fontWeight: 400,
                 }}
               >
                 {step.title}
@@ -102,8 +102,8 @@ export function SellOnSenselScreen({
           justifyContent: 'space-between',
           gap: 16,
           flexWrap: 'wrap',
-          background: 'linear-gradient(120deg, #faf3e4 0%, #ffffff 100%)',
-          borderColor: '#dfc99b',
+          background: 'var(--marigold-soft)',
+          borderColor: 'var(--marigold-line)',
         }}
       >
         <div>

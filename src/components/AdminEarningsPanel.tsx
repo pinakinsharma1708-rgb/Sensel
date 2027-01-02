@@ -171,7 +171,7 @@ export function AdminEarningsPanel({
         </div>
       </div>
 
-      <div className="panel" style={{ background: '#fcfaf7', padding: 16 }}>
+      <div className="panel" style={{ background: 'var(--bg)', padding: 16 }}>
         <p style={{ margin: 0, fontSize: 13.5, color: 'var(--ink-muted)' }}>
           <strong>Clicks are never counted as sales.</strong> Enter actual monthly commissions and
           shipped order counts below directly from your official affiliate reports. Recorded clicks

@@ -74,8 +74,6 @@ export function SideNavDrawer({
     };
   }, [open, onClose]);
 
-  if (!open) return null;
-
   const navAndClose = (view: ViewKey) => {
     onClose();
     onNavigate(view);
@@ -83,9 +81,10 @@ export function SideNavDrawer({
 
   return (
     <div
-      className="drawer-backdrop"
+      className={`drawer-backdrop ${open ? 'open' : ''}`}
       role="dialog"
       aria-modal="true"
+      aria-hidden={!open}
       aria-label="Site navigation menu"
       onClick={onClose}
     >
@@ -420,17 +419,8 @@ export function SideNavDrawer({
         )}
 
         {authReady && user && (
-          <div
-            style={{
-              marginTop: 'auto',
-              paddingTop: 18,
-              borderTop: '1px solid var(--border)',
-              fontSize: 12.5,
-              color: 'var(--ink-muted)',
-              overflowWrap: 'anywhere',
-            }}
-          >
-            Signed in as <strong style={{ color: 'var(--ink)' }}>{user.email || 'Account'}</strong>
+          <div className="drawer-signed-in">
+            Signed in as <strong>{user.email || 'Account'}</strong>
           </div>
         )}
       </aside>

@@ -30,8 +30,8 @@ export function SellersScreen({
           style={{
             margin: '0 0 14px',
             fontFamily: 'var(--font-serif)',
-            fontSize: 26,
-            fontWeight: 600,
+            fontSize: 25,
+            fontWeight: 400,
           }}
         >
           {title} ({list.length})

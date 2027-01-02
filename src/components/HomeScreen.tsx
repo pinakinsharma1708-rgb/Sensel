@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 interface HomeScreenProps {
   productCount: number;
@@ -14,73 +14,73 @@ interface HomeScreenProps {
 const RAIL_ITEMS: {
   key: string;
   label: string;
+  occasionValue: string;
   src: string;
   alt: string;
   backdrop: 'cream' | 'marigold';
-  mobileKeep: boolean;
   sway: 'a' | 'b';
 }[] = [
   {
     key: 'festive',
     label: 'Festive',
+    occasionValue: 'Festive / Puja',
     src: '/assets/story/festive.webp',
     alt: 'Man wearing an embroidered ivory sherwani',
     backdrop: 'marigold',
-    mobileKeep: true,
     sway: 'a',
   },
   {
     key: 'cocktail',
     label: 'Cocktail',
+    occasionValue: 'Cocktail',
     src: '/assets/story/cocktail.webp',
     alt: 'Woman wearing a wine sequined evening gown',
     backdrop: 'cream',
-    mobileKeep: false,
     sway: 'b',
   },
   {
     key: 'haldi',
     label: 'Haldi',
+    occasionValue: 'Haldi',
     src: '/assets/story/haldi.webp',
     alt: 'Woman wearing a yellow embroidered haldi lehenga',
     backdrop: 'cream',
-    mobileKeep: true,
     sway: 'a',
   },
   {
     key: 'wedding',
     label: 'Wedding',
+    occasionValue: 'Wedding / Pheras',
     src: '/assets/story/wedding.webp',
     alt: 'Woman wearing a red embroidered bridal lehenga',
     backdrop: 'cream',
-    mobileKeep: true,
     sway: 'b',
   },
   {
     key: 'mehendi',
     label: 'Mehendi',
+    occasionValue: 'Mehendi',
     src: '/assets/story/mehendi.webp',
     alt: 'Woman seated in an emerald green embroidered lehenga',
     backdrop: 'marigold',
-    mobileKeep: false,
     sway: 'a',
   },
   {
     key: 'sangeet',
     label: 'Sangeet',
+    occasionValue: 'Sangeet',
     src: '/assets/story/sangeet.webp',
     alt: 'Woman seated in an embroidered rani pink saree',
     backdrop: 'marigold',
-    mobileKeep: true,
     sway: 'b',
   },
   {
     key: 'reception',
     label: 'Reception',
+    occasionValue: 'Reception',
     src: '/assets/story/reception.webp',
     alt: 'Man wearing a navy bandhgala suit',
     backdrop: 'cream',
-    mobileKeep: false,
     sway: 'a',
   },
 ];
@@ -177,24 +177,6 @@ const OCCASION_SCENES: {
   },
 ];
 
-const HOW_STEPS = [
-  {
-    num: '01',
-    title: 'Tell us the occasion',
-    desc: 'Choose the celebration, preferred colours and which pieces you already own.',
-  },
-  {
-    num: '02',
-    title: 'Set your budget',
-    desc: 'Enter one clear spending ceiling so every matched piece stays honest to your plan.',
-  },
-  {
-    num: '03',
-    title: 'See where to buy',
-    desc: 'Compare complete looks combining curated online links and approved local boutiques.',
-  },
-];
-
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const seg = (v: number, a: number, b: number) => clamp((v - a) / (b - a));
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -234,15 +216,7 @@ function curve(points: [number, number][]): (x: number) => number {
   };
 }
 
-// Overshoot-free dwell curves for Scene 1 pan & Scene 2 choreography
-const railPanCurve = curve([
-  [0, 0],
-  [0.14, 0.08],
-  [0.38, 0.36],
-  [0.58, 0.44],
-  [0.82, 0.88],
-  [1, 1],
-]);
+// Overshoot-free dwell curves for Scene 2 choreography & Scene 3 pacing
 
 const lookFlyCurve = curve([
   [0, 0],
@@ -271,18 +245,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onSelectOccasion,
   onOpenSell,
 }) => {
+  // Interactive rail state (hover/focus on desktop, two-tap on phones/touch)
+  const [activeRailIdx, setActiveRailIdx] = useState<number | null>(null);
+  const lastPointerTypeRef = useRef<string>('mouse');
+
   // Section track refs
-  const railTrackRef = useRef<HTMLElement | null>(null);
   const lookTrackRef = useRef<HTMLElement | null>(null);
   const occTrackRef = useRef<HTMLElement | null>(null);
 
   // Scene 1 DOM refs
-  const railBarRef = useRef<HTMLDivElement | null>(null);
   const railRowRef = useRef<HTMLDivElement | null>(null);
-  const railHeaderRef = useRef<HTMLDivElement | null>(null);
-  const railHintRef = useRef<HTMLDivElement | null>(null);
-  const railItemRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const railLineRefs = useRef<(HTMLSpanElement | null)[]>([]);
 
   // Scene 2 DOM refs
   const lookWineBgRef = useRef<HTMLDivElement | null>(null);
@@ -317,14 +289,47 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     }
   };
 
+  const handleRailItemClick = (
+    idx: number,
+    occasionValue: string,
+  ) => {
+    const isTouchLike =
+      lastPointerTypeRef.current === 'touch' ||
+      (typeof window !== 'undefined' &&
+        window.matchMedia('(max-width: 760px), (hover: none)').matches);
+
+    if (isTouchLike) {
+      if (activeRailIdx !== idx) {
+        setActiveRailIdx(idx);
+        return;
+      }
+      setActiveRailIdx(null);
+      handleOccasionClick(occasionValue);
+      return;
+    }
+
+    handleOccasionClick(occasionValue);
+  };
+
+  useEffect(() => {
+    if (activeRailIdx === null) return;
+    const onPointerDownOutside = (e: PointerEvent) => {
+      if (!railRowRef.current) return;
+      if (!railRowRef.current.contains(e.target as Node)) {
+        setActiveRailIdx(null);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDownOutside);
+    return () => document.removeEventListener('pointerdown', onPointerDownOutside);
+  }, [activeRailIdx]);
+
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     let reduced = mq.matches;
     let rafId = 0;
     let lastTime = 0;
 
-    // Damped inertial progress state for smooth cinema-like motion
-    let s1 = -1;
+    // Damped inertial progress state for Scenes 2, 3 and lower gold thread
     let s2 = -1;
     let s3 = -1;
     let sZari = -1;
@@ -392,22 +397,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     };
 
     const resetForReducedMotion = () => {
-      if (railBarRef.current) railBarRef.current.style.transform = 'scaleX(1)';
-      if (railRowRef.current) railRowRef.current.style.transform = '';
-      if (railHeaderRef.current) {
-        railHeaderRef.current.style.opacity = '1';
-        railHeaderRef.current.style.transform = '';
-      }
-      railLineRefs.current.forEach((span) => {
-        if (!span) return;
-        span.style.transform = 'none';
-        span.style.opacity = '1';
-      });
-      railItemRefs.current.forEach((node) => {
-        if (!node) return;
-        node.style.opacity = '1';
-        node.style.transform = '';
-      });
       if (lookWineBgRef.current) lookWineBgRef.current.style.opacity = '1';
       if (lookHeaderRef.current) {
         lookHeaderRef.current.style.opacity = '1';
@@ -467,76 +456,21 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       lastTime = now;
       const damp = 1 - Math.exp(-dt / 0.1);
 
-      const g1 = getProgress(railTrackRef.current);
       const g2 = getProgress(lookTrackRef.current);
       const g3 = getProgress(occTrackRef.current);
       const gZari = getZariGoal();
 
-      if (s1 < 0) {
-        s1 = g1;
+      if (s2 < 0) {
         s2 = g2;
         s3 = g3;
         sZari = gZari;
       } else {
-        s1 += (g1 - s1) * damp;
         s2 += (g2 - s2) * damp;
         s3 += (g3 - s3) * damp;
         sZari += (gZari - sZari) * damp;
       }
 
       const isMobile = window.innerWidth <= 760;
-
-      // ---------- SCENE 1: THE RAIL ----------
-      const p1 = s1;
-      const pan = railPanCurve(p1);
-      const barDraw = smooth(seg(p1, 0, 0.22));
-      const focusT = smooth(seg(p1, 0.36, 0.88));
-      const midIndex = 3; // wedding red bridal lehenga
-
-      if (railBarRef.current) {
-        railBarRef.current.style.transform = `scaleX(${Math.max(0.28, barDraw).toFixed(3)})`;
-        railBarRef.current.style.opacity = `${lerp(0.65, 1, barDraw).toFixed(3)}`;
-      }
-      if (railRowRef.current) {
-        const shiftPx = lerp(isMobile ? 22 : 68, isMobile ? -18 : -46, pan);
-        railRowRef.current.style.transform = `translate3d(${shiftPx.toFixed(1)}px, 0, 0)`;
-      }
-      if (railHeaderRef.current) {
-        const lift = lerp(0, -10, smooth(seg(p1, 0.55, 1)));
-        railHeaderRef.current.style.transform = `translate3d(0, ${lift.toFixed(1)}px, 0)`;
-        railHeaderRef.current.style.opacity = '1';
-      }
-      // Subtle upward mask drift as user leaves Scene 1
-      railLineRefs.current.forEach((span, idx) => {
-        if (!span) return;
-        const leave = smooth(seg(p1, 0.72 + idx * 0.05, 1.0));
-        const yPct = lerp(0, -18, leave);
-        span.style.transform = `translate3d(0, ${yPct.toFixed(1)}%, 0)`;
-        span.style.opacity = `${lerp(1, 0.72, leave).toFixed(3)}`;
-      });
-      if (railHintRef.current) {
-        railHintRef.current.style.opacity = `${(1 - smooth(seg(p1, 0.05, 0.32))).toFixed(3)}`;
-      }
-
-      railItemRefs.current.forEach((node, idx) => {
-        if (!node) return;
-        const slideIn = smooth(seg(p1, 0, 0.26));
-        const entryY = lerp(idx % 2 === 0 ? 18 : 28, 0, slideIn);
-        if (idx === midIndex) {
-          const scale = lerp(1, isMobile ? 1.14 : 1.24, focusT);
-          const forwardY = lerp(0, isMobile ? -6 : -14, focusT);
-          node.style.opacity = '1';
-          node.style.zIndex = '5';
-          node.style.transform = `translate3d(0, ${(entryY + forwardY).toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
-        } else {
-          const dist = Math.abs(idx - midIndex);
-          const fade = lerp(1, dist === 1 ? 0.42 : 0.2, focusT);
-          const scale = lerp(1, 0.9, focusT);
-          node.style.opacity = `${fade.toFixed(3)}`;
-          node.style.zIndex = '1';
-          node.style.transform = `translate3d(0, ${entryY.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
-        }
-      });
 
       // ---------- SCENE 2: THE LOOK COMES TOGETHER ----------
       const p2 = s2;
@@ -643,7 +577,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
       // Keep damping smoothly until settled
       const unsettled =
-        Math.abs(g1 - s1) > 0.0005 ||
         Math.abs(g2 - s2) > 0.0005 ||
         Math.abs(g3 - s3) > 0.0005 ||
         Math.abs(gZari - sZari) > 0.0005;
@@ -666,7 +599,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
     const onMqChange = () => {
       reduced = mq.matches;
-      s1 = -1;
+      s2 = -1;
       layoutZariPath();
       scheduleFrame();
     };
@@ -697,33 +630,20 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   return (
     <div className="hs-root">
-      {/* ==================== SCENE 1: THE RAIL (2 screens) ==================== */}
+      {/* ==================== SCENE 1: THE RAIL (ALL 7 EQUAL, INTERACTIVE) ==================== */}
       <section
-        className="hs-track hs-scene-rail"
-        ref={railTrackRef}
-        aria-label="Scene 1: The Rail"
+        className="hs-scene-rail"
+        aria-label="Outfit rail by occasion"
       >
-        <div className="hs-stage hs-rail-stage">
-          <div className="hs-rail-header" ref={railHeaderRef}>
+        <div className="hs-rail-stage">
+          <div className="hs-rail-header">
             <div className="hs-rail-kicker">SENSEL · Mumbai</div>
             <h1 className="hs-rail-title">
               <span className="ln">
-                <span
-                  ref={(el) => {
-                    railLineRefs.current[0] = el;
-                  }}
-                >
-                  Find the one
-                </span>
+                <span>Find the one</span>
               </span>
               <span className="ln">
-                <span
-                  ref={(el) => {
-                    railLineRefs.current[1] = el;
-                  }}
-                >
-                  that feels right
-                </span>
+                <span>that feels right</span>
               </span>
             </h1>
             <div className="hs-rail-actions">
@@ -734,42 +654,76 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
 
           <div className="hs-rail-viewport">
-            <div className="hs-rail-bar" ref={railBarRef} aria-hidden="true" />
-            <div className="hs-rail-row" ref={railRowRef}>
-              {RAIL_ITEMS.map((item, idx) => (
-                <div
-                  key={item.key}
-                  ref={(el) => {
-                    railItemRefs.current[idx] = el;
-                  }}
-                  className={`hs-rail-item ${item.mobileKeep ? '' : 'hs-rail-desktop-only'}`}
-                >
-                  <div className={item.sway === 'a' ? 'hs-sway-a' : 'hs-sway-b'}>
-                    <div className="hs-rail-hanger" aria-hidden="true" />
-                    <div
-                      className={`hs-rail-card ${
-                        item.backdrop === 'marigold'
-                          ? 'hs-rail-card-marigold'
-                          : 'hs-rail-card-cream'
-                      }`}
-                    >
-                      <img
-                        src={item.src}
-                        alt={item.alt}
-                        decoding="async"
-                        loading={item.key === 'wedding' ? 'eager' : 'lazy'}
-                        referrerPolicy="no-referrer"
-                      />
-                    </div>
-                    <div className="hs-rail-caption">{item.label}</div>
-                  </div>
-                </div>
-              ))}
+            <div className="hs-rail-bar" aria-hidden="true" />
+            <div
+              className={`hs-rail-row ${activeRailIdx !== null ? 'has-active' : ''}`}
+              ref={railRowRef}
+              onPointerLeave={(e) => {
+                if (e.pointerType === 'mouse') {
+                  setActiveRailIdx(null);
+                }
+              }}
+              onBlur={(e) => {
+                const next = e.relatedTarget as Node | null;
+                if (!next || !e.currentTarget.contains(next)) {
+                  setActiveRailIdx(null);
+                }
+              }}
+            >
+              {RAIL_ITEMS.map((item, idx) => {
+                const isActive = activeRailIdx === idx;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    aria-label={`Find ${item.label} look`}
+                    aria-pressed={isActive}
+                    className={`hs-rail-item ${isActive ? 'is-active' : ''}`}
+                    onPointerDown={(e) => {
+                      lastPointerTypeRef.current = e.pointerType || 'mouse';
+                    }}
+                    onPointerEnter={(e) => {
+                      if (e.pointerType === 'mouse') {
+                        setActiveRailIdx(idx);
+                      }
+                    }}
+                    onFocus={() => setActiveRailIdx(idx)}
+                    onClick={() => handleRailItemClick(idx, item.occasionValue)}
+                  >
+                    <span className={item.sway === 'a' ? 'hs-sway-a' : 'hs-sway-b'}>
+                      <span className="hs-rail-hanger" aria-hidden="true" />
+                      <span
+                        className={`hs-rail-card ${
+                          item.backdrop === 'marigold'
+                            ? 'hs-rail-card-marigold'
+                            : 'hs-rail-card-cream'
+                        }`}
+                      >
+                        <img
+                          src={item.src}
+                          alt={item.alt}
+                          decoding="async"
+                          loading="eager"
+                          referrerPolicy="no-referrer"
+                          draggable={false}
+                        />
+                      </span>
+                      <span className="hs-rail-caption">{item.label}</span>
+                      <span className="hs-rail-tap-hint" aria-hidden="true">
+                        Tap again
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          <div className="hs-rail-hint" ref={railHintRef} aria-hidden="true">
-            Scroll to explore
+          <div className="hs-rail-hint hs-rail-hint-desktop" aria-hidden="true">
+            Hover or pick an occasion
+          </div>
+          <div className="hs-rail-hint hs-rail-hint-mobile" aria-hidden="true">
+            Swipe · Tap once to preview, again to open
           </div>
         </div>
       </section>
@@ -995,24 +949,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         >
           <path ref={zariPathRef} d="" />
         </svg>
-
-        {/* ==================== SCENE 4: HOW IT WORKS ==================== */}
-        <section className="hs-how" aria-labelledby="hs-how-heading">
-          <div className="hs-how-inner">
-            <h2 id="hs-how-heading" className="hs-how-title">
-              How it works
-            </h2>
-            <div className="hs-how-grid">
-              {HOW_STEPS.map((step) => (
-                <div key={step.num} className="hs-how-step">
-                  <div className="hs-how-num">{step.num}</div>
-                  <h3>{step.title}</h3>
-                  <p>{step.desc}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
 
         {/* ==================== END SECTION ==================== */}
         <section className="hs-end" aria-labelledby="hs-end-heading">
